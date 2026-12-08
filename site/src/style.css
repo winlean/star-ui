@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@import "@star/ui/tokens.tailwind.css";
+@import "@star/ui/tokens.css";
+@import "@star/ui/style.css";
+
+::selection {
+  background-color: var(--star-color-selected-container);
+  color: var(--star-color-on-surface);
+}
+
+body {
+  margin: 0;
+  background-color: var(--star-color-background);
+  color: var(--star-color-on-surface);
+  font-family: var(--star-font-family);
+  -webkit-font-smoothing: antialiased;
+}
+
+code {
+  font-family: inherit;
+  font-size: var(--star-text-caption-size);
+  color: var(--star-color-on-surface-variant);
+}
+
+:focus-visible {
+  outline: 2px solid var(--star-color-focus-ring);
+  outline-offset: 2px;
+}

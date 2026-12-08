@@ -1,0 +1,92 @@
+:where([data-star-shape-fallback]) {
+  --star-shape-background: transparent;
+  --star-shape-border-color: transparent;
+  --star-shape-focus-color: var(--star-color-focus-ring, currentColor);
+  --star-shape-shadow: none;
+}
+
+[data-star-shape-fallback] {
+  border-start-start-radius: var(--star-shape-radius-top-start, 0px) !important;
+  border-start-end-radius: var(--star-shape-radius-top-end, 0px) !important;
+  border-end-end-radius: var(--star-shape-radius-bottom-end, 0px) !important;
+  border-end-start-radius: var(--star-shape-radius-bottom-start, 0px) !important;
+}
+
+[data-star-shape-fallback]:focus-visible:not([data-star-shape]) {
+  outline: 1px solid var(--star-shape-focus-color);
+  outline-offset: -1px;
+}
+
+:where([data-star-shape]) {
+  position: relative;
+  --star-shape-clip: var(--star-shape-path-ltr, none);
+  --star-shape-stroke: var(--star-shape-mask-ltr, none);
+  --star-shape-ring-color: var(--star-shape-border-color);
+}
+
+[data-star-shape]:is(:dir(rtl), [data-star-shape-direction='rtl']) {
+  --star-shape-clip: var(--star-shape-path-rtl, none);
+  --star-shape-stroke: var(--star-shape-mask-rtl, none);
+}
+
+[data-star-shape][data-star-shape-direction='ltr'] {
+  --star-shape-clip: var(--star-shape-path-ltr, none);
+  --star-shape-stroke: var(--star-shape-mask-ltr, none);
+}
+
+[data-star-shape] {
+  border-color: transparent !important;
+  border-start-start-radius: 0 !important;
+  border-start-end-radius: 0 !important;
+  border-end-end-radius: 0 !important;
+  border-end-start-radius: 0 !important;
+}
+
+[data-star-shape='clip'] {
+  clip-path: var(--star-shape-clip);
+}
+
+[data-star-shape='paint'] {
+  isolation: isolate;
+  background: none !important;
+  box-shadow: none !important;
+  filter: var(--star-shape-shadow);
+}
+
+[data-star-shape='paint']::before,
+[data-star-shape]::after {
+  position: absolute;
+  inset: calc(-1 * var(--star-shape-native-border-top, 0px)) calc(-1 * var(--star-shape-native-border-right, 0px)) calc(-1 * var(--star-shape-native-border-bottom, 0px)) calc(-1 * var(--star-shape-native-border-left, 0px));
+  pointer-events: none;
+  content: '';
+}
+
+[data-star-shape='paint']::before {
+  z-index: -1;
+  background: var(--star-shape-background);
+  clip-path: var(--star-shape-clip);
+}
+
+[data-star-shape]::after {
+  z-index: 1;
+  background-color: var(--star-shape-ring-color);
+  -webkit-mask: var(--star-shape-stroke) center / 100% 100% no-repeat;
+  mask: var(--star-shape-stroke) center / 100% 100% no-repeat;
+  mask-mode: alpha;
+}
+
+[data-star-shape]:focus-visible {
+  --star-shape-ring-color: var(--star-shape-focus-color);
+  outline: none !important;
+}
+
+@media (forced-colors: active) {
+  [data-star-shape]::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
+  [data-star-shape]:focus-visible::after {
+    background-color: Highlight;
+  }
+}

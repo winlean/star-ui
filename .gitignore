@@ -1,0 +1,14 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+hs_err_pid*.log
+
+node_modules/
+web/src/generated/
+
+# npm 侧构建产物
+web/dist/
+site/dist/

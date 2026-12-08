@@ -1,0 +1,17 @@
+@import './generated/fonts.css';
+@import './generated/adaptive.css';
+@import './components.css';
+@import './interactive.css';
+@import './structure.css';
+@import './feedback-layout.css';
+@import './collections.css';
+@import './image.css';
+@import './shapes.css';
+
+:root {
+  font-family: var(--star-font-family);
+}
+
+:where(button, input, textarea, select) {
+  font-family: inherit;
+}

@@ -1,0 +1,7 @@
+packages:
+  - web
+  - site
+
+# esbuild 通过平台包分发二进制，postinstall 不需要执行。
+allowBuilds:
+  esbuild: false
