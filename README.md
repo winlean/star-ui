@@ -1,17 +1,93 @@
-[English](README_EN.md)
-
 # star-ui
 
-Star 的设计令牌与多端实现。
+Star 的设计令牌与多端实现：`tokens` 定义一次颜色、尺寸、形状与字级，Compose（Android / JVM / wasmJs）与 Web（`@star/ui`）都从它派生。
 
-| 模块 | 内容 | 消费方 |
+## 平台支持
+
+| 平台 | 状态 | 说明 |
 |---|---|---|
-| `tokens/` | 平台中立的设计令牌：颜色、间距、尺寸、圆角、字级、断点、阴影、透明度 | Kotlin 各端直连，web 经导出 |
-| `compose/` | 从 Star Music 提取的 Compose Multiplatform 通用组件与主题 | Android、JVM、wasmJs（鸿蒙需匹配的 fork 工具链） |
-| `web/` | npm 包 `@star/ui`：令牌产物 + Vue 组件 | official-website、Music Web |
-| `site/` | 组件与令牌陈列站（Vite + Vue） | 本地预览 |
+| Android（Compose） | 支持 | `:compose` 声明 android 目标，`minSdk` 与 `compileSdk` 见 `gradle/libs.versions.toml`；Compose 矢量资源随库打包 |
+| JVM（Compose Desktop） | 支持 | `:compose` 的 `jvm()` 目标；测试通过 `compose.desktop.currentOs` 运行，见 `compose/build.gradle.kts` |
+| wasmJs | 支持 | `:tokens` 与 `:compose` 均声明 `wasmJs { browser() }` |
+| Web（`@star/ui` npm 包） | 支持 | Vue 组件与生成的令牌 CSS / TS；入口见下方 exports 表，未发布到 registry 时用 `file:` 链接 |
+| Web（陈列站 `site`） | 支持 | Vite + Vue 站点，本地 `pnpm --filter @star/ui-site dev` |
+| OpenHarmony arm64 | 部分支持 | `ohos/` 是独立构建，使用 CPF fork 的 Kotlin / Compose 版本编译 `tokens` 与 `compose`；主 Gradle 构建不含该目标，版本映射见 `ohos/settings.gradle.kts` |
 
-## 生成 web 令牌
+## 导入
+
+### 模块与坐标
+
+| 模块 | Gradle 路径 | 用途 |
+|---|---|---|
+| `tokens/` | `:tokens` | 平台中立的设计令牌：颜色、间距、尺寸、圆角、字级、断点、阴影、透明度；另提供 `:tokens:exportWeb` 导出 Web 产物 |
+| `compose/` | `:compose` | Compose Multiplatform 通用组件与主题，保留 `com.zxhhyj.ui.*` 包名 |
+| `web/` | — | npm 包 `@star/ui`：令牌产物 + Vue 组件 |
+| `site/` | — | 组件与令牌陈列站，不对外发布 |
+
+### Gradle（project 依赖）
+
+本仓库没有 `maven-publish` 配置，**尚未发布任何 Maven 制品**，因此不存在 Maven 坐标和版本号；仓库内以 project 依赖方式引入：
+
+```kotlin
+// settings.gradle.kts
+include(":tokens", ":compose")
+```
+
+```kotlin
+// compose 或应用模块的 build.gradle.kts
+commonMain.dependencies {
+    api(project(":tokens"))
+    implementation(project(":compose"))
+}
+```
+
+`compose` 已经以 `api(project(":tokens"))` 传递令牌，只用到 `StarTheme` 等组件时通常只需要 `project(":compose")`。把本仓库放在自己的构建里（例如作为 git submodule 或同级目录）时，路径按实际位置调整；`:tokens`、`:compose` 需要落在同一个 Gradle 构建中。
+
+### npm（`@star/ui`）
+
+发布到注册表后直接安装：
+
+```bash
+pnpm add @star/ui
+```
+
+仓库内开发或未发布时，用本地目录链接（`vue` 是 peer 依赖，需要调用方自己安装）：
+
+```bash
+pnpm add file:../star-ui/web
+```
+
+`web/package.json` 的 `exports` 入口：
+
+| 入口 | 内容 |
+|---|---|
+| `@star/ui` | Vue 组件，以及 `StarShapes`、`starShapePath`、`vStarShape`、`useStarAdaptiveLayout` 等具名导出 |
+| `@star/ui/style.css` | 组件样式入口，已引入字体 |
+| `@star/ui/tokens.css` | `:root` 与 `[data-theme="dark"]` 令牌变量，手写 CSS 直接用 |
+| `@star/ui/fonts.css` | HarmonyOS Sans SC 的 `@font-face` 与 `--star-font-family` |
+| `@star/ui/adaptive.css` | 响应式档位变量、媒体查询与局部尺寸覆盖 |
+| `@star/ui/tokens.tailwind.css` | Tailwind v4 `@theme` 块，带 `bg-star-primary` 一类工具类 |
+| `@star/ui/tokens` | 类型化常量与 `starVar` 引用映射（TypeScript 源码） |
+| `@star/ui/tokens.json` | 扁平的 `变量名 → 值` 映射 |
+| `@star/ui/font-license.txt`、`@star/ui/shape-license.txt` | 字体许可、Kyant0/Shapes 许可原文 |
+
+除 `style.css` 与 `shape-license.txt` 外，其余入口都指向 `web/src/generated/` 下的生成文件（在 `.gitignore` 里，**不入库**）：先跑一次 `./gradlew :tokens:exportWeb` 再安装或构建，否则 CSS / TS 入口是空的。
+
+### Web 组件
+
+`web/src/components/` 下 43 个 Vue 组件全部从 `@star/ui` 导出：
+
+- 基础：`StarText`、`StarIcon`、`StarButton`（primary / tonal / quiet / danger / text）、`StarIconButton`、`StarChip`、`StarBadge`、`StarSurface`、`StarCard`、`StarDivider`、`StarGroup`、`StarSectionTitle`、`StarImage`、`StarTheme`
+- 列表与设置：`StarItem`、`StarSwitchItem`、`StarCheckboxItem`、`StarSliderItem`、`StarStats`、`StarVirtualList`
+- 表单与选择：`StarTextField`、`StarSearchField`、`StarPasswordField`、`StarSwitch`、`StarCheckbox`、`StarSlider`、`StarTabs`、`StarChoiceRow`
+- 导航与布局：`StarSidebar`、`StarNavItem`、`StarBottomNav`、`StarTopBar`、`StarScaffold`、`StarAdaptiveScaffold`、`StarAdaptiveGrid`、`StarScrollArea`、`StarSlidingPanel`
+- 弹层与反馈：`StarDialog`、`StarAlertDialog`、`StarBottomSheet`、`StarToast`、`StarProgress`、`StarSpinner`、`StarContentState`
+
+样式只引用令牌变量（`var(--star-*)`），不依赖 Tailwind；Tailwind 只用在陈列站的布局上。
+
+## 快速开始
+
+### 生成 web 令牌
 
 ```bash
 ./gradlew :tokens:exportWeb
@@ -21,29 +97,43 @@ Star 的设计令牌与多端实现。
 
 | 文件 | 用途 |
 |---|---|
-| `tokens.css` | `:root` + `[data-theme="dark"]` 变量，手写 CSS 直接用 |
-| `fonts.css`、`fonts/` | 共享 HarmonyOS Sans SC 可变字体、原始字体许可、Web `@font-face` 声明 |
-| `adaptive.css` | 从同一份布局档位生成的响应式变量、媒体查询以及局部尺寸档位覆盖 |
-| `tokens.tailwind.css` | Tailwind v4 `@theme` 块，带 `bg-star-primary` 一类工具类 |
+| `tokens.css` | `:root` + `[data-theme="dark"]` 变量 |
+| `fonts.css`、`fonts/` | 共享 HarmonyOS Sans SC 可变字体、原始许可、`@font-face` 声明 |
+| `adaptive.css` | 同一份布局档位生成的响应式变量与媒体查询 |
+| `tokens.tailwind.css` | Tailwind v4 `@theme` 块 |
 | `tokens.ts` | 类型化常量与 `starVar` 引用映射 |
-| `tokens.json` | 扁平的 `变量名 → 值` 映射，给工具和文档用 |
+| `tokens.json` | 扁平 `变量名 → 值` 映射 |
 
-## 组件
+### Compose 最小示例
 
-Compose 模块保留 Star Music 原有的 `com.zxhhyj.ui.basic`、`com.zxhhyj.ui.basic.item`、`com.zxhhyj.ui.theme` 与资源包名，详见 [Compose 模块](compose/README.md)。其中播放器、音乐数据和封面资源等业务逻辑不属于 UI 库。
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Column
+import com.zxhhyj.ui.basic.AppButton
+import com.zxhhyj.ui.basic.AppSearchTextField
+import com.zxhhyj.ui.basic.Text
+import com.zxhhyj.ui.theme.StarTheme
+import com.zxhhyj.ui.theme.starLightColorScheme
 
-`web/src/components/` 下共 39 个 Vue 通用组件，统一从 `@star/ui` 导出，样式入口为 `@star/ui/style.css`：
+@Composable
+fun Example() {
+    var query by remember { mutableStateOf("") }
+    StarTheme(colorScheme = starLightColorScheme()) {
+        Column {
+            AppSearchTextField(query, { query = it }, placeholder = "Search")
+            AppButton(onClick = {}, text = { Text("Continue") }, enabled = query.isNotBlank())
+        }
+    }
+}
+```
 
-- 基础：`StarText`、`StarIcon`、`StarButton`（primary / tonal / quiet / danger / text）、`StarIconButton`、`StarChip`、`StarBadge`、`StarSurface`、`StarCard`、`StarDivider`、`StarGroup`、`StarSectionTitle`
-- 列表与设置：`StarItem`、`StarSwitchItem`、`StarCheckboxItem`、`StarSliderItem`、`StarStats`
-- 表单与选择：`StarTextField`、`StarSearchField`、`StarPasswordField`、`StarSwitch`、`StarCheckbox`、`StarSlider`、`StarTabs`、`StarChoiceRow`
-- 导航与布局：`StarSidebar`、`StarNavItem`、`StarBottomNav`、`StarTopBar`、`StarScaffold`、`StarAdaptiveScaffold`、`StarScrollArea`、`StarSlidingPanel`
-- 弹层与反馈：`StarDialog`、`StarAlertDialog`、`StarBottomSheet`、`StarToast`、`StarProgress`、`StarSpinner`、`StarContentState`
+颜色、几何、字体排印、高度与透明度默认取自 `:tokens`，调用方仍可覆盖 Compose 的配色方案、字体排印与基础卡片圆角。组件与包名清单见 [Compose 模块](compose/README.md)。
 
-`web` 与 `site` 是 pnpm workspace 的两个包，`site` 通过 `workspace:*` 链接到 `web`，
-所以改完组件重新 `pnpm --filter @star/ui build` 就能在陈列站里看到，不用重装依赖。
-
-样式只引用令牌变量（`var(--star-*)`），**不依赖 Tailwind**——Tailwind 只用在陈列站的布局上。
+### Web 用法
 
 ```bash
 ./gradlew :tokens:exportWeb
@@ -63,11 +153,13 @@ import '@star/ui/style.css'
 </template>
 ```
 
-## 统一形状
+`web` 与 `site` 是 pnpm workspace 的两个包，`site` 通过 `workspace:*` 链接到 `web`，改完组件重新 `pnpm --filter @star/ui build` 就能在陈列站里看到，不用重装依赖。
 
-`tokens.StarShapes` 同时定义命名半径和曲线类型；Compose 的 `StarTheme.shapes` 与 Web 的 `StarShapes` 使用相同预设。Web 将 [Kyant0/Shapes](https://github.com/Kyant0/Shapes) 的原始连续曲率算法移植为 TypeScript，而不是将普通 `border-radius` 作为连续曲率的替代。圆形胶囊仍使用圆弧。
+### 形状
 
-Vue 基础组件已内置形状；自定义组件可直接使用指令或路径 API：
+`tokens.StarShapes` 同时定义命名半径和曲线类型；Compose 的 `StarTheme.shapes` 与 Web 的 `StarShapes` 使用相同预设。Web 把 [Kyant0/Shapes](https://github.com/Kyant0/Shapes) 的原始连续曲率算法移植为 TypeScript，不是用普通 `border-radius` 顶替连续曲率；圆形胶囊仍用圆弧。
+
+Vue 基础组件已内置形状，自定义组件可直接用指令或路径 API：
 
 ```vue
 <script setup lang="ts">
@@ -80,21 +172,17 @@ import { StarShapes, vStarShape } from '@star/ui'
 </template>
 ```
 
-`StarShapes.path(width, height, shape, direction)` 可生成 SVG 轮廓，`vStarShape` 依据真实元素尺寸更新路径；传统浏览器不支持所需裁剪能力时保留普通圆角。指令使用 CSS 变量 `--star-shape-border-color` 设置轮廓色，`--star-shape-background` 和 `--star-shape-shadow` 支持不裁剪内容的绘制模式（`{ shape, clipContent: false }`）。
+`StarShapes.path(width, height, shape, direction)` 生成 SVG 轮廓，`vStarShape` 依据真实元素尺寸更新路径；浏览器不支持所需裁剪能力时回退到普通圆角。指令用 `--star-shape-border-color` 设轮廓色，`--star-shape-background` 与 `--star-shape-shadow` 支持不裁剪内容的绘制模式（`{ shape, clipContent: false }`）。
 
-Kyant0/Shapes 的 Apache-2.0 许可保留在 [Web 形状许可证](web/src/kyant0-shapes-LICENSE.txt) 和 Compose 模块中。
+### 字体
 
-## 统一字体
+默认字体是 HarmonyOS Sans SC（鸿蒙黑体），采用 OpenHarmony 官方未修改的 2.040 可变字体（`wght` 轴 40–900）。同一原始 TTF 存放在 Compose 的 `commonMain/composeResources/font/`，Web 导出任务按字节复制它并生成 `@font-face`、`--star-font-family` 和 Tailwind `--font-sans`。`@star/ui/style.css` 已引入字体；只用 Tailwind 令牌的页面还需引入 `@star/ui/fonts.css`。
 
-Star UI 默认采用 HarmonyOS Sans SC（鸿蒙黑体），采用 OpenHarmony 官方未修改的 2.040 可变字体（`wght` 轴 40–900）。同一原始 TTF 存放在 Compose 的 `commonMain/composeResources/font/`，Web 导出任务按字节复制它，并生成 `@font-face`、`--star-font-family` 和 Tailwind `--font-sans`。`@star/ui/style.css` 已引入字体；仅使用 Tailwind 令牌的网页需额外引入 `@star/ui/fonts.css`。
+原始字体约 20.6 MB，gzip -9 后约 14.9 MB；浏览器使用 `font-display: swap`、按实际使用加载。为遵守字体许可，当前不做裁剪、格式转换或重新打包。
 
-字体原始文件约 20.6 MB，gzip -9 约 14.9 MB。浏览器使用 `font-display: swap`、按实际使用加载，代码和字体分别缓存。为了遵守字体许可，当前不进行字体裁剪、格式转换或重新打包字体本身。
+### 自适应布局
 
-本软件使用 HarmonyOS Sans 字体。Copyright 2021 Huawei Device Co., Ltd. 字体采用独立的 [HarmonyOS Sans Fonts License Agreement](compose/src/commonMain/composeResources/files/harmonyos_sans_license.txt)，不适用 Star UI 的 MIT 许可。字体来源：[OpenHarmony 官方资源](https://gitee.com/openharmony/global_system_resources/raw/master/fonts/HarmonyOS_Sans_SC.ttf)。嵌入该字体的软件须显著声明字体使用并保留完整许可及版权声明；Web 可通过 `@star/ui/font-license.txt` 引用许可证。
-
-## 多平台自适应布局
-
-`tokens/` 的 `StarAdaptiveLayouts` 是 Compose 与 Vue 自适应外壳的唯一规则来源。判档使用外壳实际可用宽度（Compose 的 dp、浏览器的 CSS px），而非设备类型或物理像素。外壳内部共享同一个档位，不会因侧栏占用空间再次切换。
+`tokens/` 的 `StarAdaptiveLayouts` 是 Compose 与 Vue 自适应外壳的唯一规则来源。判档用外壳实际可用宽度（Compose 的 dp、浏览器的 CSS px），不用设备类型或物理像素；外壳内部的档位共享，不会因侧栏占位再次切换。
 
 | 宽度 | 导航 | 页边距 | 顶栏 |
 |---|---|---:|---:|
@@ -102,57 +190,50 @@ Star UI 默认采用 HarmonyOS Sans SC（鸿蒙黑体），采用 OpenHarmony �
 | `600 ≤ width < 960` | 84 宽图标侧栏 | 24 | 64 |
 | `≥960` | 248 宽完整侧栏 | 32 | 64 |
 
-页面最大内容宽度、标题字号、网格最小列宽与间距均由同一档位配置提供。原有 Material 窗口尺寸类仍保留独立的兼容语义，不用于 Star 自适应导航判档。
+页面最大内容宽度、标题字号、网格最小列宽与间距同样来自该档位配置。Compose 使用 `StarAdaptiveScaffold` 与 `StarNavigationEntry`；Vue 使用 `StarAdaptiveScaffold` 与 `useStarAdaptiveLayout()`，也可以直接从 `@star/ui/tokens` 导入 `resolveStarAdaptiveLayout(width)` 与 `starAdaptiveLayouts`。改完 Kotlin 令牌后跑一次 `./gradlew :tokens:exportWeb` 并重建 Web 库，不需要手改 Vue 断点或 Compose 尺寸。
 
-Compose 使用 `StarAdaptiveScaffold` 与 `StarNavigationEntry`；Vue 使用 `StarAdaptiveScaffold` 与 `useStarAdaptiveLayout()`。调用方只需要提供导航数据、当前选择和页面内容：
+### 设计约束
 
-```vue
-<script setup lang="ts">
-import { ref } from 'vue'
-import { StarAdaptiveScaffold, StarTopBar } from '@star/ui'
-import '@star/ui/tokens.css'
-import '@star/ui/style.css'
-const selected = ref<string | number>('home')
-const items = [{ id: 'home', label: '首页' }, { id: 'settings', label: '设置' }]
-</script>
+- `tokens` 模块不允许依赖 Compose，否则 web 侧会连带拖进 skiko。
+- 颜色和尺寸只在 `tokens` 里定义一次，compose 与 web 从它派生，不手抄。
+- 派生色（`selectedContainer`、`disabledContainer`、`focusRing` 等）必须在 `tokens` 里算平，因为 web 侧跑不了 Kotlin。
+- alpha 用浮点保存而不是 8 位整数，否则 `0.08` 会变成 `0.078`，两端颜色不再逐位相同。
+- 形状令牌共享半径和曲线类型；Compose 与 Vue 都用 Kyant0/Shapes 的连续曲率数学模型，圆形胶囊用圆弧。
+- 组件样式不用 Tailwind 的 `@apply`，否则 `@star/ui` 会把 Tailwind 变成硬依赖。
 
-<template>
-  <StarAdaptiveScaffold v-model="selected" :items="items" style="height: 100dvh">
-    <template #icon="{ item }">{{ item.label[0] }}</template>
-    <template #topBar><StarTopBar :title="items.find(item => item.id === selected)?.label" /></template>
-    <template #default="{ layout }">
-      当前档位：{{ layout.widthClass }}
-    </template>
-  </StarAdaptiveScaffold>
-</template>
-```
-
-直接使用规则可从 `@star/ui/tokens` 导入 `resolveStarAdaptiveLayout(width)` 和 `starAdaptiveLayouts`；响应式 CSS 变量通过 `@star/ui/style.css` 引入的生成样式提供。修改 Kotlin 令牌后运行 `:tokens:exportWeb` 并重建 Web 库，无需手改 Vue 断点或 Compose 布局尺寸。
-
-## 陈列站
-
-在仓库根目录执行：
+## 构建与测试
 
 ```bash
-pnpm --filter @star/ui-site dev --port 5173 --strictPort
-```
-
-展示令牌（语义色、字级、间距、圆角）及全部组件的交互示例，包含导航、设置、页面骨架、对话框、数据状态和可拖动面板。
-
-```bash
+./gradlew :tokens:jvmTest :compose:jvmTest
+./gradlew :tokens:exportWeb
+pnpm install
 pnpm --filter @star/ui test
 pnpm --filter @star/ui-site typecheck
 pnpm --filter @star/ui-site build
 pnpm --filter @star/ui-site test
 ```
 
-测试核对全部组件的导出与服务端渲染、目录以及构建产物的令牌引用。
+本地预览陈列站：
 
-## 设计约束
+```bash
+pnpm --filter @star/ui-site dev --port 5173 --strictPort
+```
 
-- `tokens` 模块**不允许依赖 Compose**。一旦引入，web 侧连带被拖进 skiko（8.6 MB）。
-- 颜色和尺寸只在 `tokens` 里定义一次，compose 与 web 都从它派生，不手抄。
-- 派生色（`selectedContainer`、`disabledContainer`、`focusRing` 等）必须在 `tokens` 里算平——web 侧跑不了 Kotlin。
-- alpha 用浮点保存而不是 8 位整数，否则 `0.08` 会变成 `0.078`，两端颜色就不再逐位相同。
-- 形状令牌共享半径和曲线类型；Compose 与 Vue 均使用 Kyant0/Shapes 的连续曲率数学模型，圆形胶囊用圆弧。
-- 组件样式不用 Tailwind 的 `@apply`，否则 `@star/ui` 会把 Tailwind 变成硬依赖。
+陈列站展示令牌（语义色、字级、间距、圆角）与全部组件的交互示例。`@star/ui` 的测试覆盖全部组件的导出、服务端渲染与目录，以及构建产物的令牌引用。
+
+## 许可证
+
+本项目基于 [MIT 许可证](LICENSE)。
+
+| 第三方组件 | 许可 | 位置 |
+|---|---|---|
+| HarmonyOS Sans SC 2.040 可变字体（Copyright 2021 Huawei Device Co., Ltd.） | HarmonyOS Sans Fonts License Agreement，不适用本项目的 MIT 许可 | [字体许可原文](compose/src/commonMain/composeResources/files/harmonyos_sans_license.txt)，Web 侧经 `@star/ui/font-license.txt` 提供 |
+| Kyant0/Shapes 连续曲率算法 | Apache-2.0 | [Web 形状许可](web/src/kyant0-shapes-LICENSE.txt) 与 Compose 模块内 |
+
+嵌入该字体的软件必须显著声明字体使用并保留完整许可与版权声明；为遵守许可，字体文件不做裁剪、转换或重新打包。
+
+## 仓库与发布
+
+- 仓库：https://cnb.cool/zxhhyj.com/star-ui
+- 制品：https://maven.cnb.cool/zxhhyj.com/maven/-/packages/ （仓库当前没有 `maven-publish` 配置，尚未发布）
+- 问题反馈：https://cnb.cool/zxhhyj.com/star-ui/-/issues
