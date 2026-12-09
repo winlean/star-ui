@@ -1,3 +1,5 @@
+[English](README_EN.md)
+
 # star-ui
 
 Star 的设计令牌与多端实现。
@@ -88,7 +90,7 @@ Star UI 默认采用 HarmonyOS Sans SC（鸿蒙黑体），采用 OpenHarmony �
 
 字体原始文件约 20.6 MB，gzip -9 约 14.9 MB。浏览器使用 `font-display: swap`、按实际使用加载，代码和字体分别缓存。为了遵守字体许可，当前不进行字体裁剪、格式转换或重新打包字体本身。
 
-本软件使用 HarmonyOS Sans 字体。Copyright 2021 Huawei Device Co., Ltd. 字体采用独立的 [HarmonyOS Sans Fonts License Agreement](compose/src/commonMain/composeResources/files/harmonyos_sans_license.txt)，不适用 Star UI 的 Apache-2.0 许可。字体来源：[OpenHarmony 官方资源](https://gitee.com/openharmony/global_system_resources/raw/master/fonts/HarmonyOS_Sans_SC.ttf)。嵌入该字体的软件须显著声明字体使用并保留完整许可及版权声明；Web 可通过 `@star/ui/font-license.txt` 引用许可证。
+本软件使用 HarmonyOS Sans 字体。Copyright 2021 Huawei Device Co., Ltd. 字体采用独立的 [HarmonyOS Sans Fonts License Agreement](compose/src/commonMain/composeResources/files/harmonyos_sans_license.txt)，不适用 Star UI 的 MIT 许可。字体来源：[OpenHarmony 官方资源](https://gitee.com/openharmony/global_system_resources/raw/master/fonts/HarmonyOS_Sans_SC.ttf)。嵌入该字体的软件须显著声明字体使用并保留完整许可及版权声明；Web 可通过 `@star/ui/font-license.txt` 引用许可证。
 
 ## 多平台自适应布局
 
