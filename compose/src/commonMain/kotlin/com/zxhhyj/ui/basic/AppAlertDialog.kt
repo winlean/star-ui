@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zxhhyj.ui.theme.StarTheme
 
@@ -40,14 +39,12 @@ fun AppAlertDialog(
     shape: Shape = StarTheme.shapes.card,
     properties: DialogProperties = DialogProperties(),
 ) {
-    Dialog(onDismissRequest = onDismissRequest, properties = properties) {
-        Surface(modifier = modifier, shape = shape) {
-            Column {
-                if (title != null || text != null) {
-                    AlertDialogBody(Modifier.weight(1f, fill = false), title, text)
-                }
-                AlertDialogActions(dismissButton, confirmButton)
+    DialogSurface(onDismissRequest, properties, modifier, shape) {
+        Column {
+            if (title != null || text != null) {
+                AlertDialogBody(Modifier.weight(1f, fill = false), title, text)
             }
+            AlertDialogActions(dismissButton, confirmButton)
         }
     }
 }

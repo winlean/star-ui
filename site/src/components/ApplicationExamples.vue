@@ -6,12 +6,17 @@ import {
   StarButton,
   StarCard,
   StarChip,
+  StarGroup,
   StarIcon,
   StarIconButton,
   StarImage,
   StarItem,
+  StarSectionTitle,
   StarShapes,
+  StarSliderItem,
+  StarSurface,
   StarSwitch,
+  StarSwitchItem,
   StarTextField,
   StarTheme,
   StarTopBar,
@@ -21,6 +26,7 @@ import {
 } from '@star/ui'
 import { starAdaptiveLayouts } from '@star/ui/tokens'
 import type { StarAdaptiveLayout } from '@star/ui'
+import PagePreview from './PagePreview.vue'
 import Spec from './Spec.vue'
 import SiteIcon from './SiteIcon.vue'
 
@@ -30,6 +36,12 @@ const persistentFooter = ref(true)
 const compactWidth = starAdaptiveLayouts.medium.minWidth * 0.8
 const expandedWidth = starAdaptiveLayouts.expanded.minWidth + starAdaptiveLayouts.expanded.gutter * 2
 const demoWidth = ref(compactWidth)
+const workspace = ref('我的工作区')
+const showCount = ref(true)
+const projects = ref(['日落电台', '午后钢琴', '周末现场', '通勤歌单', '电影原声', '睡前轻音'].map((name, id) => ({
+  id, name, tracks: 16 + id * 7, starred: id === 0, sync: true, interval: 15
+})))
+const project = ref<(typeof projects.value)[number]>()
 const navEntries = [
   { id: 'overview', label: '概览', icon: 'star' },
   { id: 'projects', label: '项目', icon: 'folder' },
@@ -55,35 +67,73 @@ const scheme = computed(() => dark.value ? starDarkColorScheme(primary.value) : 
 </script>
 
 <template>
-  <Spec id="application-shell" title="应用级自适应布局" note="导航显示、顺序和持久底部区域由调用方控制；布局尺寸仍来自共享档位，正文不会因为导航改变而重建。">
+  <Spec id="application-shell" title="应用级自适应布局" note="点击项目进入详情，修改名称或同步偏好后返回。切换布局时保留当前页面，主导航和工作区只在首页显示。">
     <div class="flex flex-wrap items-center gap-star-lg">
       <StarButton size="sm" variant="quiet" @click="demoWidth = compactWidth">紧凑布局</StarButton>
       <StarButton size="sm" variant="quiet" @click="demoWidth = expandedWidth">展开布局</StarButton>
       <StarSwitch v-model="navigationVisible" label="导航栏" />
       <StarSwitch v-model="persistentFooter" label="持久底部区域" />
     </div>
-    <div class="overflow-auto rounded-star-card border border-star-outline">
-      <div class="h-96" :style="{ width: `${demoWidth}px` }">
-        <StarAdaptiveScaffold v-model="selectedId" :items="navigationItems" :show-navigation="navigationVisible" label="应用主导航">
-          <template #icon="{ item }"><StarIcon><SiteIcon :name="navEntries.find(entry => entry.id === item.id)?.icon ?? 'star'" /></StarIcon></template>
-          <template #topBar><StarTopBar :title="navEntries.find(item => item.id === selectedId)?.label" /></template>
-          <template #default="{ layout, width }">
-            <div class="space-y-star-lg py-star-lg">
+    <PagePreview
+      id="project-detail"
+      class="mx-auto"
+      :style="{ maxWidth: `${demoWidth}px` }"
+      :title="project && '项目详情'"
+      @open="project = projects[0]"
+      @back="project = undefined"
+    >
+      <StarAdaptiveScaffold
+        v-model="selectedId" :items="navigationItems" :show-navigation="navigationVisible" label="应用主导航"
+        :style="{ width: demoWidth === expandedWidth ? `${expandedWidth}px` : '100%' }"
+      >
+        <template #icon="{ item }"><StarIcon><SiteIcon :name="navEntries.find(entry => entry.id === item.id)?.icon ?? 'star'" /></StarIcon></template>
+        <template #topBar><StarTopBar :title="navEntries.find(item => item.id === selectedId)?.label" /></template>
+        <template #default="{ layout, width }">
+          <div v-if="selectedId === 'settings'" class="space-y-star-lg py-star-lg">
+            <StarTextField v-model="workspace" label="工作区名称" maxlength="24" />
+            <StarGroup><StarSwitchItem v-model="showCount" title="显示曲目数" /></StarGroup>
+          </div>
+          <div v-else class="pb-star-lg">
+            <div class="flex flex-wrap items-center justify-between gap-star-xs py-star-sm">
+              <StarSectionTitle>{{ selectedId === 'overview' ? '最近打开' : '全部项目' }}</StarSectionTitle>
               <StarChip>{{ layout.widthClass }} · {{ Math.round(width) }}px</StarChip>
-              <StarAdaptiveGrid>
-                <StarCard v-for="n in 6" :key="n">内容 {{ n }}</StarCard>
-              </StarAdaptiveGrid>
             </div>
-          </template>
-          <template #bottomBar>
-            <div v-if="persistentFooter" class="flex items-center justify-between gap-star-md border-t border-star-outline bg-star-surface px-star-lg py-star-sm">
-              <span class="text-star-label">持久工作区</span>
-              <StarButton variant="text" size="sm" @click="rowAction = '已点击底部操作'">操作</StarButton>
-            </div>
-          </template>
-        </StarAdaptiveScaffold>
-      </div>
-    </div>
+            <StarAdaptiveGrid>
+              <StarItem
+                v-for="item in selectedId === 'overview' ? projects.slice(0, 4) : projects" :key="item.id"
+                :title="item.name.trim() || '未命名项目'" :subtitle="showCount ? `${item.tracks} 首` : undefined"
+                arrow interactive @click="project = item"
+              >
+                <template #icon><SiteIcon :name="item.starred ? 'star' : 'folder'" :filled="item.starred" /></template>
+              </StarItem>
+            </StarAdaptiveGrid>
+          </div>
+        </template>
+        <template #bottomBar>
+          <StarSurface v-if="persistentFooter" as="footer" class="flex items-center justify-between gap-star-md border-t border-star-outline px-star-lg py-star-sm">
+            <span class="truncate text-star-label">{{ workspace.trim() || '未命名工作区' }}</span>
+            <StarButton variant="text" size="sm" @click="selectedId = selectedId === 'settings' ? 'overview' : 'settings'">{{ selectedId === 'settings' ? '概览' : '设置' }}</StarButton>
+          </StarSurface>
+        </template>
+      </StarAdaptiveScaffold>
+      <template #detail>
+        <template v-if="project">
+          <StarTextField v-model="project.name" label="项目名称" placeholder="未命名项目" maxlength="24" />
+          <StarSectionTitle>项目偏好</StarSectionTitle>
+          <StarGroup dividers>
+            <StarSwitchItem v-model="project.starred" title="星标项目" subtitle="在列表中标记星号" />
+            <StarSwitchItem v-model="project.sync" title="自动同步" :subtitle="`共 ${project.tracks} 首曲目`" />
+            <Transition name="sync-interval">
+              <div v-show="project.sync" class="sync-interval" :inert="!project.sync">
+                <div class="overflow-hidden">
+                  <StarSliderItem v-model="project.interval" :disabled="!project.sync" title="同步间隔" :min="5" :max="60" :step="5" :value-label="`${project.interval} 分钟`" />
+                </div>
+              </div>
+            </Transition>
+          </StarGroup>
+        </template>
+      </template>
+    </PagePreview>
   </Spec>
   <Spec id="collections" title="大规模集合与多交互列表" note="实际列表项的主操作与尾部按钮各自独立，支持长按选择；虚拟列表只渲染可见范围和缓冲区。">
     <div class="flex flex-wrap gap-star-md">
@@ -139,3 +189,19 @@ const scheme = computed(() => dark.value ? starDarkColorScheme(primary.value) : 
     </StarTheme>
   </Spec>
 </template>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    /* The inner clip lets the grid shrink to zero even with the slider's padding. */
+    .page-preview--glass .sync-interval { display: grid; grid-template-rows: 1fr; }
+    .page-preview--glass :is(.sync-interval-enter-active, .sync-interval-leave-active) {
+      transition: grid-template-rows .22s cubic-bezier(.2, .8, .3, 1), opacity .16s;
+    }
+    .page-preview--glass :is(.sync-interval-enter-from, .sync-interval-leave-to) {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+}
+</style>

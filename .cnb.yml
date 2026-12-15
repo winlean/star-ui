@@ -1,0 +1,55 @@
+include:
+  - https://cnb.cool/zxhhyj.com/ci-templates/-/blob/main/java.yml
+  - https://cnb.cool/zxhhyj.com/ci-templates/-/blob/main/maven.yml
+  - https://cnb.cool/zxhhyj.com/ci-templates/-/blob/main/android.yml
+  - .cnb/steps/check.yml
+  - .cnb/steps/publish.yml
+
+main:
+  push:
+    - &verifyPipeline
+      name: verify
+      runner: !reference [.cnb-runner-medium]
+      env: &env
+        GRADLE_USER_HOME: !reference [.cnb-gradle-user-home]
+        CI_GRADLE: !reference [.cnb-gradle-command]
+        CI_MAVEN_PUBLIC_URL: !reference [.cnb-maven-public-url]
+        # Compose Desktop 测试需要 Skiko 的 X11/GL 运行库。
+        CI_APT_PACKAGES: libgl1 libfontconfig1 libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libfreetype6
+        GRADLE_MAX_WORKERS: "2"
+        GRADLE_JVMARGS: !reference [.cnb-gradle-jvmargs-small]
+        KOTLIN_DAEMON_JVMARGS: !reference [.cnb-kotlin-jvmargs-small]
+        ANDROID_HOME: !reference [.cnb-android-home]
+        CI_ANDROID_COMPILE_SDK_KEY: androidCompileSdk
+        CI_ANDROID_BUILD_TOOLS: "37.0.0"
+      docker: &docker
+        image: !reference [.cnb-image-jdk25]
+        volumes: !reference [.cnb-cache-volumes]
+      stages: &verifyStages
+        - !reference [.cnb-prepare-system]
+        - !reference [.cnb-prepare-gradle]
+        - !reference [.cnb-prepare-maven]
+        - !reference [.cnb-prepare-android]
+        - !reference [.step-check]
+
+  pull_request:
+    - <<: *verifyPipeline
+      docker:
+        image: !reference [.cnb-image-jdk25]
+        volumes: !reference [.cnb-cache-volumes-readonly]
+
+"v*":
+  tag_push:
+    - name: maven-release
+      runner: !reference [.cnb-runner-medium]
+      env:
+        <<: *env
+        MAVEN_REPO_URL: !reference [.cnb-maven-repo-url]
+      docker: *docker
+      stages:
+        - !reference [.cnb-prepare-system]
+        - !reference [.cnb-prepare-gradle]
+        - !reference [.cnb-prepare-maven]
+        - !reference [.cnb-prepare-android]
+        - !reference [.step-check]
+        - !reference [.step-publish]

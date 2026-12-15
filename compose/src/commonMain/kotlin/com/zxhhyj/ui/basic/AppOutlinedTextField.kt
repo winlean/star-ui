@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.zxhhyj.ui.theme.LocalContentColor
 import com.zxhhyj.ui.theme.ProvideTextStyle
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarOpacity
 import com.zxhhyj.ui.theme.StarTheme
 
@@ -79,7 +80,6 @@ fun AppOutlinedTextField(
         visualTransformation.filter(AnnotatedString(value)).text.isNotEmpty()
     }
     val colors = StarTheme.colors
-    val borderSize = StarTheme.sizes.border
     val inset = StarTheme.spacing.lg
     val notchPadding = StarTheme.spacing.xs
     val labelFloats = focused || hasText
@@ -87,14 +87,6 @@ fun AppOutlinedTextField(
     val subduedColor = colors.onSurface.copy(alpha = 0.60f)
     val disabledColor = colors.onSurface.copy(alpha = StarOpacity.disabled)
     val activeColor = colors.primary.copy(alpha = 0.87f)
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            enabled && isError -> colors.error
-            enabled && focused -> activeColor
-            else -> disabledColor
-        },
-        animationSpec = tween(150),
-    )
     val labelColor by animateColorAsState(
         targetValue = when {
             !enabled -> disabledColor
@@ -131,24 +123,35 @@ fun AppOutlinedTextField(
             var labelSize by remember { mutableStateOf(IntSize.Zero) }
             Layout(
                 content = {
-                    Box(
-                        Modifier.layoutId(OutlinePart.Border)
-                            .drawWithContent {
-                                val notchWidth = (labelSize.width + notchPadding.toPx() * 2) * labelProgress
-                                if (notchWidth > 0f && labelSize.width > 0) {
-                                    val start = inset.toPx() - notchPadding.toPx()
-                                    val end = start + notchWidth
-                                    val left = if (layoutDirection == LayoutDirection.Ltr) start else size.width - end
-                                    val right = if (layoutDirection == LayoutDirection.Ltr) end else size.width - start
-                                    clipRect(left, 0f, right, labelSize.height / 2f, ClipOp.Difference) {
-                                        this@drawWithContent.drawContent()
-                                    }
-                                } else {
-                                    drawContent()
-                                }
+                    // Only cut the rim. The frosted face continues behind the floating label.
+                    val notch = Modifier.drawWithContent {
+                        val notchWidth = (labelSize.width + notchPadding.toPx() * 2) * labelProgress
+                        if (notchWidth > 0f && labelSize.width > 0) {
+                            val start = inset.toPx() - notchPadding.toPx()
+                            val end = start + notchWidth
+                            val left = if (layoutDirection == LayoutDirection.Ltr) start else size.width - end
+                            val right = if (layoutDirection == LayoutDirection.Ltr) end else size.width - start
+                            clipRect(left, 0f, right, labelSize.height / 2f, ClipOp.Difference) {
+                                this@drawWithContent.drawContent()
                             }
-                            .border(borderSize, borderColor, shape),
-                    )
+                        } else {
+                            drawContent()
+                        }
+                    }
+                    val face = if (StarTheme.material == StarMaterial.LiquidGlass) {
+                        Modifier.glassField(shape, interactions, focused, enabled, isError, notch)
+                    } else {
+                        val borderColor by animateColorAsState(
+                            targetValue = when {
+                                enabled && isError -> colors.error
+                                enabled && focused -> activeColor
+                                else -> disabledColor
+                            },
+                            animationSpec = tween(150),
+                        )
+                        notch.border(StarTheme.sizes.border, borderColor, shape)
+                    }
+                    Box(Modifier.layoutId(OutlinePart.Border).then(face))
                     Box(
                         modifier = Modifier.layoutId(OutlinePart.Editor),
                         contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,

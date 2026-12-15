@@ -8,6 +8,7 @@ withDefaults(defineProps<{
   max?: number
   step?: number | 'any'
   disabled?: boolean
+  continuous?: boolean
 }>(), {
   min: 0,
   max: 1
@@ -36,6 +37,7 @@ const emit = defineEmits<{
       :max="max"
       :step="step"
       :disabled="disabled"
+      :continuous="continuous"
       :show-value="false"
       @change="emit('change', $event)"
       @drag-start="emit('drag-start', $event)"

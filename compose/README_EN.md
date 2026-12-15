@@ -12,7 +12,7 @@ commonMain.dependencies {
 }
 ```
 
-Wrap your content in `StarTheme`. Colors, geometry, typography, elevation and opacity default to `:tokens`; a caller can still configure Compose color schemes, typography and the base card radius as before. The default typography uses the bundled, unmodified HarmonyOS Sans SC variable font with the shared token weights. An explicitly supplied custom font family overrides it. This software uses HarmonyOS Sans SC. Copyright 2021 Huawei Device Co., Ltd. The [font agreement](src/commonMain/composeResources/files/harmonyos_sans_license.txt) is bundled in the resources; downstream apps must retain it and display a prominent font-use notice.
+Wrap your content in `StarTheme`. Colors, geometry, typography, elevation and opacity default to `:tokens`; a caller can still configure Compose color schemes, typography and the base card radius as before. Star UI does not ship font files; the default typography uses the platform system font, and the application can inject its own font through `starTextStyles(fontFamily)` or `StarTheme(typography = ...)`.
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -39,16 +39,51 @@ fun Example() {
 }
 ```
 
-## Wasm startup font
+## Liquid Glass
 
-For browser executables using the default Star UI typography, include the startup font in the initial webpack entry bundle rather than loading it as a Compose resource after the first frame. In the consuming executable module's `build.gradle.kts` (after configuring `kotlin`), apply the shared packaging script, using the project path of the Star UI Compose module:
+Set `material = StarMaterial.LiquidGlass` on the existing `StarTheme` or restore `StarMaterial.Classic` without changing the color scheme. `AppScaffold` supplies its body to `AppTopBar` and `AppCenterTopBar` for backdrop blur. For custom layouts, put artwork, gradients or scrolling content in a separate background slot:
 
 ```kotlin
-extra["starUiStartupFontProjectPath"] = ":compose"
-apply(from = project(":compose").file("wasm-startup-font.gradle"))
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import com.zxhhyj.ui.basic.Card
+import com.zxhhyj.ui.basic.StarGlassBackdrop
+import com.zxhhyj.ui.theme.StarMaterial
+
+@Composable
+fun MaterialExample(glass: Boolean) {
+    StarTheme(material = if (glass) StarMaterial.LiquidGlass else StarMaterial.Classic) {
+        StarGlassBackdrop(background = {
+            val colors = StarTheme.colors
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(colors.primary, colors.surface))))
+        }) {
+            Card(Modifier.padding(StarTheme.spacing.lg)) {
+                Text("Star UI", Modifier.padding(StarTheme.spacing.lg))
+            }
+        }
+    }
+}
 ```
 
-In the Wasm entry point, call `com.zxhhyj.ui.theme.installStarUiStartupFont()` before creating the Compose viewport. The entry bundle contains the complete unmodified HarmonyOS Sans SC font; installation creates blocking font faces for the shared weights before rendering. Production distributions omit the duplicate standalone font resource while retaining its license. The first download is necessarily larger, but the renderer never needs to use the incomplete default Skia font for this startup typography. Native targets continue to use their bundled Compose resource font.
+The foreground and `modifier` size the box. Only the background slot is sampled, keeping labels and icons sharp. Prefer detailed backgrounds: refraction is invisible over flat colors. Classic mode skips recording.
+
+Put `StarAdaptiveScaffold` in the foreground to share one backdrop across navigation, cards, search and text fields. Controls inside a card show the card, not the wallpaper behind it.
+
+For a stable wallpaper on Wasm, pass `backgroundKey = wallpaperRevision`. Skia can then reuse the blur and refraction of a large rounded panel when nested controls sample it repeatedly, without caching foreground text or buttons. Change the key when the wallpaper changes. Use `null` (the live default) during transitions, video or scrolling backgrounds. The gallery opts in only once a light wallpaper has settled.
+
+To frost the page behind a dialog, put the whole page in an outer `StarGlassBackdrop`'s `background` slot and place `YesNoDialog`, `AppAlertDialog`, `SheetHost` and `ComposeToast` in its foreground, as in the [gallery](src/commonTest/kotlin/com/zxhhyj/ui/examples/ComponentGallery.kt). In the same window, only the page is blurred; dialog text and actions stay sharp. Dialogs in separate windows or without a backdrop retain translucent fills and edge highlights without sampling across windows.
+
+Keep the theme and wallpaper above the navigation host and switch pages in the foreground. Provide `LocalAppBackHandler` and a localized `LocalAppBackLabel` to `AppCenterTopBar` or `AppTopBar`. Back buttons sample the frosted bar, not sharp text scrolling underneath. Controls inside `RoundColumn` sample the group's face in the same way. Use `gutter = false` on `StarAdaptiveScaffold` when `SettingsSection` or `SettingsRowSection` already supplies horizontal padding.
+
+Place `Button(onClick = onPlay, colors = ButtonDefaults.clearButtonColors(tint = 0f)) { Text("Play") }` directly in the foreground to refract details without frosting. The default tint of 0.6 is more legible on busy backgrounds. Primary buttons keep their accent. `AppSlider`, `AppContinuousSlider`, `AppSwitch` and `StarSegmentedControl` capture their own tracks or labels; no additional backdrop is needed.
+
+Place several `Button` instances directly inside `Row(horizontalArrangement = Arrangement.spacedBy(10.dp))`. Pull one toward its neighbour, or reduce the gap to 0–2 dp. Each button can reflect and join the nearest two siblings in the same layout. `StarGlassBackdrop` is only needed for sampling background artwork, not for the mutual reflection and merging. Text, disabled, explicitly bordered and elevated buttons stay separate.
+
+[Kyant0 Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) 2.0.1 supplies the lens on supported rounded shapes on Android 13+, desktop and wasmJs. Android 12 / 12L and unsupported shapes omit refraction and fusion but preserve frost on panels. Android 11 or earlier and OpenHarmony use translucent fills and highlights.
 
 ## Adaptive layouts
 
@@ -79,7 +114,9 @@ Import `StarAdaptiveScaffold` and `StarNavigationEntry` from `com.zxhhyj.ui.basi
 
 ## Component examples
 
-[`ComponentGallery.kt`](src/commonTest/kotlin/com/zxhhyj/ui/examples/ComponentGallery.kt) is an interactive common-source gallery, compiled with the test source set (not bundled into the UI library). Copy it into your application's `commonMain` and invoke `ComponentGallery()` in your existing Compose host. It demonstrates light/dark and custom accents, selected/disabled states, editable fields, retry actions, dialogs, both slider styles, grouped items, scrollbars, the scaffold, and a draggable panel. It does not need music data or resources.
+Copy the [examples directory](src/commonTest/kotlin/com/zxhhyj/ui/examples) into `commonMain` and call `ComponentGallery()` from your Compose host. These examples compile in the test source set and are not bundled in the library. Open **Settings → General** to change material, wallpaper and color mode, or **Details** for groups, surfaces and navigation. Each page keeps its own scroll and editing state.
+
+For Wasm, also copy [BrowserGallery.kt](src/wasmJsTest/kotlin/com/zxhhyj/ui/examples/BrowserGallery.kt) into `wasmJsMain` and call `BrowserGallery()` for browser history and deep links such as `#settings/general`, `#settings/inputs` or `#details/items`. On direct entry, the toolbar back button returns to the parent page.
 
 | Family | APIs demonstrated |
 |---|---|
@@ -101,4 +138,4 @@ The reusable toast and content-state/layout components previously living under t
 ./gradlew :compose:compileKotlinWasmJs :compose:compileTestKotlinWasmJs
 ```
 
-The source license and third-party acknowledgements are included in [LICENSE](LICENSE), [NOTICE](NOTICE) and [Kyant Shapes license](licenses/kyant0-shapes-LICENSE.txt). HarmonyOS uses the separate `ohos` build host with matching CPF Kotlin/Compose forks and the same `:tokens` source. The Wasm startup-font packaging is only applied to browser executables.
+The source license and third-party acknowledgements are included in [LICENSE](LICENSE), [NOTICE](NOTICE) and [Kyant Shapes license](licenses/kyant0-shapes-LICENSE.txt). HarmonyOS uses the separate `ohos` build host with matching CPF Kotlin/Compose forks and the same `:tokens` source.

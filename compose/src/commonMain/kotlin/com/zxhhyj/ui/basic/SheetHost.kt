@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,9 +52,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.UnevenRoundedRectangle
-import com.zxhhyj.ui.theme.StarTheme
-import com.zxhhyj.ui.theme.StarPalette
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarOpacity
+import com.zxhhyj.ui.theme.StarPalette
+import com.zxhhyj.ui.theme.StarTheme
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -223,41 +225,48 @@ private fun SheetSurface(
     }
     val colors = StarTheme.colors
     val elevation = StarTheme.elevation.raised
-    val sheetColor = if (colors.isDark) {
+    // 玻璃已有高光，旧版暗色海拔叠色只用于经典材质。 / Glass already supplies its own highlights.
+    val sheetColor = if (colors.isDark && StarTheme.material == StarMaterial.Classic) {
         val overlayAlpha = (4.5f * ln(elevation.value + 1f) + 2f) / 100f
         colors.onSurface.copy(alpha = overlayAlpha).compositeOver(colors.surface)
     } else {
         colors.surface
     }
-    Surface(
-        modifier = modifier
-            .widthIn(max = 640.dp)
-            .fillMaxWidth()
-            .positionSheet(motion, properties.skipHalfExpanded)
-            .nestedScroll(nestedScroll)
-            .anchoredDraggable(motion, Orientation.Vertical, enabled = gesturesEnabled, flingBehavior = fling)
-            // 空白表面不应把点击交给后面的遮罩。 / Blank parts of the surface must not pass taps to the scrim.
-            .pointerInput(Unit) { }
-            .semantics {
-                if (gesturesEnabled) {
-                    dismiss { onUserTarget(BottomSheetValue.Hidden); true }
-                    if (motion.settledValue == BottomSheetValue.HalfExpanded) {
-                        expand { onUserTarget(BottomSheetValue.Expanded); true }
-                    } else if (motion.anchors.hasPositionFor(BottomSheetValue.HalfExpanded)) {
-                        collapse { onUserTarget(BottomSheetValue.HalfExpanded); true }
+    // 不穿透调用方指定的不透明遮罩。 / An opaque scrim must also hide the sampled page.
+    val scrim = properties.scrimColor
+    val layer = if (scrim.isSpecified && scrim.alpha == 1f) null else LocalGlassLayer.current
+    CompositionLocalProvider(LocalGlassLayer provides layer) {
+        LayeredSurface(
+            modifier = modifier
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .positionSheet(motion, properties.skipHalfExpanded)
+                .nestedScroll(nestedScroll)
+                .anchoredDraggable(motion, Orientation.Vertical, enabled = gesturesEnabled, flingBehavior = fling)
+                // 空白表面不应把点击交给后面的遮罩。 / Blank parts of the surface must not pass taps to the scrim.
+                .pointerInput(Unit) { }
+                .semantics {
+                    if (gesturesEnabled) {
+                        dismiss { onUserTarget(BottomSheetValue.Hidden); true }
+                        if (motion.settledValue == BottomSheetValue.HalfExpanded) {
+                            expand { onUserTarget(BottomSheetValue.Expanded); true }
+                        } else if (motion.anchors.hasPositionFor(BottomSheetValue.HalfExpanded)) {
+                            collapse { onUserTarget(BottomSheetValue.HalfExpanded); true }
+                        }
                     }
-                }
-            },
-        shape = UnevenRoundedRectangle(
-            topStart = StarTheme.shapes.input.cornerRadius,
-            topEnd = StarTheme.shapes.input.cornerRadius,
-            style = StarTheme.shapes.input.style,
-        ),
-        color = sheetColor,
-        contentColor = colors.onSurface,
-        elevation = elevation,
-        content = content,
-    )
+                },
+            shape = UnevenRoundedRectangle(
+                topStart = StarTheme.shapes.input.cornerRadius,
+                topEnd = StarTheme.shapes.input.cornerRadius,
+                style = StarTheme.shapes.input.style,
+            ),
+            color = sheetColor,
+            contentColor = colors.onSurface,
+            elevation = elevation,
+            overlay = true,
+            content = content,
+        )
+    }
 }
 
 @Composable

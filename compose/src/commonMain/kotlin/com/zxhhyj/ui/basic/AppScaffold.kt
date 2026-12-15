@@ -46,6 +46,8 @@ fun AppScaffold(
     content: @Composable (PaddingValues) -> Unit
 ) {
     val layoutDirection = LocalLayoutDirection.current
+    // 顶栏采样正文及其底图，不录制顶栏本身。 / Sample the body and its backdrop, never the bar itself.
+    val toolbarLayer = if (topBar != null) rememberGlassLayer(includePage = true) else null
     // 注意：这里**不能**读 scrollBehavior.state.expandedHeight。那个值由标题栏在自己测量时写回，
     // 在组合阶段读它就会形成「测量→写状态→重组→再测量」的环——Android 上只是慢一帧，
     // Compose/Web (wasm) 会直接抛 performMeasureAndLayout called during measure layout。
@@ -73,7 +75,10 @@ fun AppScaffold(
                     emptyList()
                 } else {
                     subcompose("topBar") {
-                        CompositionLocalProvider(LocalStarTopBarScrollBehavior provides scrollBehavior) {
+                        CompositionLocalProvider(
+                            LocalStarTopBarScrollBehavior provides scrollBehavior,
+                            LocalGlassLayer provides toolbarLayer,
+                        ) {
                             topBar()
                         }
                     }.map { it.measure(barConstraints) }
@@ -108,7 +113,7 @@ fun AppScaffold(
                 )
                 val contentPlaceables = subcompose("content") {
                     CompositionLocalProvider(LocalStarTopBarScrollBehavior provides scrollBehavior) {
-                        Box(modifier = Modifier.fillMaxSize().then(contentModifier)) {
+                        Box(modifier = Modifier.fillMaxSize().then(toolbarLayer?.capture ?: Modifier).then(contentModifier)) {
                             content(contentPadding)
                         }
                     }

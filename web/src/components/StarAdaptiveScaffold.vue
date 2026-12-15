@@ -32,6 +32,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [id: Id]
   change: [id: Id]
+  reselect: [id: Id]
   scroll: [event: Event]
 }>()
 
@@ -63,7 +64,8 @@ const navigationSlotProps = computed<NavigationSlotProps>(() => ({
 
 function select(id: Id) {
   const item = navigationItems.value.find(item => item.id === id)
-  if (!item || item.disabled || id === props.modelValue) return
+  if (!item || item.disabled) return
+  if (id === props.modelValue) return emit('reselect', id)
   emit('update:modelValue', id)
   emit('change', id)
 }

@@ -1,9 +1,6 @@
 package com.zxhhyj.ui.basic
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,17 +13,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import com.zxhhyj.ui.theme.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
+import com.zxhhyj.ui.theme.LocalContentColor
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarTheme
 
 /** 搜索编辑框消费统一的颜色、排版和几何令牌。 / Search editor consuming shared color, typography, and geometry tokens. */
@@ -43,25 +38,21 @@ fun AppSearchTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
     val colors = StarTheme.colors
-    val shape = StarTheme.shapes.input
+    val glass = StarTheme.material == StarMaterial.LiquidGlass
+    val shape = if (glass) StarTheme.shapes.pill else StarTheme.shapes.input
+    val hint = secondaryContentColor(enabled)
+    val iconColor = if (glass) hint else colors.onSurfaceVariant
     Row(
         modifier = modifier
             .height(StarTheme.sizes.inputHeight)
-            .clip(shape)
-            .background(if (enabled) colors.surfaceContainer else colors.disabledContainer)
-            .border(
-                width = StarTheme.sizes.border,
-                color = if (enabled && focused) colors.focusRing else Color.Transparent,
-                shape = shape,
-            )
+            .fieldSurface(shape, interactionSource, enabled)
             .padding(horizontal = StarTheme.spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
             Box(modifier = Modifier.size(StarTheme.sizes.iconDefault), contentAlignment = Alignment.Center) {
-                CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) {
+                CompositionLocalProvider(LocalContentColor provides iconColor) {
                     leadingIcon()
                 }
             }
@@ -81,7 +72,7 @@ fun AppSearchTextField(
             decorationBox = { innerTextField ->
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
-                        Text(text = placeholder, color = if (enabled) colors.onSurfaceVariant else colors.onSurfaceDisabled, style = StarTheme.typography.body)
+                        Text(text = placeholder, color = hint, style = StarTheme.typography.body)
                     }
                     innerTextField()
                 }
@@ -90,7 +81,7 @@ fun AppSearchTextField(
         if (trailingIcon != null) {
             Spacer(modifier = Modifier.width(StarTheme.spacing.sm))
             Box(modifier = Modifier.size(StarTheme.sizes.actionCompact), contentAlignment = Alignment.Center) {
-                CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) {
+                CompositionLocalProvider(LocalContentColor provides iconColor) {
                     trailingIcon()
                 }
             }

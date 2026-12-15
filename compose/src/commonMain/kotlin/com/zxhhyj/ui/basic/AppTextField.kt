@@ -1,9 +1,6 @@
 package com.zxhhyj.ui.basic
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,16 +10,16 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import com.zxhhyj.ui.theme.LocalContentColor
 import com.zxhhyj.ui.theme.LocalTextStyle
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarTheme
 
 @Composable
@@ -36,25 +33,10 @@ private fun TextFieldContainer(
     trailingIcon: (@Composable () -> Unit)?,
     innerTextField: @Composable () -> Unit,
 ) {
-    val colors = StarTheme.colors
-    val focused by interactionSource.collectIsFocusedAsState()
-    val shape = StarTheme.shapes.input
-    val backgroundColor = when {
-        !enabled -> colors.disabledContainer
-        isError -> colors.errorContainer
-        else -> colors.surfaceContainer
-    }
-    val borderColor = when {
-        !enabled || !focused -> Color.Transparent
-        isError -> colors.error
-        else -> colors.focusRing
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(backgroundColor)
-            .border(width = StarTheme.sizes.border, color = borderColor, shape = shape)
+            .fieldSurface(StarTheme.shapes.input, interactionSource, enabled, isError)
             .padding(horizontal = StarTheme.spacing.md, vertical = StarTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -64,7 +46,8 @@ private fun TextFieldContainer(
         }
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (valueText.isEmpty() && placeholder != null) {
-                placeholder()
+                val hint = if (StarTheme.material == StarMaterial.LiquidGlass) secondaryContentColor(enabled) else LocalContentColor.current
+                CompositionLocalProvider(LocalContentColor provides hint, content = placeholder)
             }
             innerTextField()
         }

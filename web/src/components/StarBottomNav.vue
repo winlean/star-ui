@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { vGlassSelection } from '../glass-selection'
+import { useStarMaterial } from '../theme'
+
+const material = useStarMaterial()
 withDefaults(defineProps<{
   label?: string
 }>(), {
@@ -7,7 +11,7 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <nav class="star-bottom-nav" :aria-label="label">
+  <nav v-glass-selection="material === 'liquid-glass'" class="star-bottom-nav" :aria-label="label">
     <slot />
   </nav>
 </template>

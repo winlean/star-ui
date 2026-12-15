@@ -15,14 +15,12 @@ data class StarTextStyle(
     val lineHeight: Float? = null,
 )
 
-data class StarFontFace(val fileName: String, val minWeight: Int, val maxWeight: Int = minWeight)
-
-/** 全部字级都已展开成固定值：web 侧没有派生能力，派生逻辑不能留到消费端。 */
+/**
+ * 全部字级都已展开成固定值：web 侧没有派生能力，派生逻辑不能留到消费端。
+ * 字体不在 Star UI 的范围内，由应用层自行选择并通过各端主题注入。
+ * All type roles are pre-expanded; fonts are owned by the consuming application, not Star UI.
+ */
 object StarTypography {
-    const val fontFamily = "HarmonyOS Sans SC"
-
-    val fontFaces = listOf(StarFontFace("harmonyos_sans_sc_variable.ttf", 40, 900))
-
     val body = StarTextStyle(sizeSp = 16f)
     val bodyMedium = StarTextStyle(sizeSp = 16f, weight = StarFontWeight.medium)
     val bodySmall = StarTextStyle(sizeSp = 15f)

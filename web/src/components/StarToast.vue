@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { StarShapes } from '../shapes'
 import { vStarShape } from '../shape-directive'
-import { useScopedStarThemeStyle } from '../theme'
+import { useScopedStarThemeStyle, useStarColorScheme, useStarMaterial } from '../theme'
 
 const props = withDefaults(defineProps<{
   duration?: number
@@ -14,6 +14,8 @@ const queue: { id: number; message: string }[] = []
 const current = ref<{ id: number; message: string } | null>(null)
 const mounted = ref(false)
 const themeStyle = useScopedStarThemeStyle()
+const material = useStarMaterial()
+const scheme = useStarColorScheme()
 let id = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -35,7 +37,7 @@ defineExpose({ post })
 
 <template>
   <Teleport v-if="mounted" to="body">
-    <div class="star-toast" :style="themeStyle" role="status" aria-live="polite" aria-atomic="true">
+    <div class="star-toast" :style="themeStyle" :data-star-material="material" :data-star-dark="scheme.isDark || undefined" role="status" aria-live="polite" aria-atomic="true">
       <Transition name="star-toast-fade">
         <div v-if="current" :key="current.id" class="star-toast__message" v-star-shape="StarShapes.card">{{ current.message }}</div>
       </Transition>

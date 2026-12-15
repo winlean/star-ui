@@ -1,5 +1,7 @@
 package com.zxhhyj.ui.basic
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -32,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -56,6 +57,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.zxhhyj.starui.tokens.StarGlass
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarTheme
 import kotlin.math.roundToInt
 
@@ -84,6 +87,20 @@ fun AppSlider(
     inactiveTrackColor: Color = StarTheme.colors.onSurfaceDisabled,
     enabled: Boolean = true,
 ) {
+    if (StarTheme.material == StarMaterial.LiquidGlass) {
+        val span = valueRange.endInclusive - valueRange.start
+        val fraction = if (span > 0f) ((value - valueRange.start) / span).coerceIn(0f, 1f) else 0f
+        val start by rememberUpdatedState(onDragStart)
+        val end by rememberUpdatedState(onDragEnd)
+        ContinuousSlider(
+            value = fraction, onValueChange = { onValueChange(valueRange.start + it * span) },
+            onValueChangeFinished = {}, onValueChangeCancelled = {},
+            colors = AppSliderColors(thumbColor, activeTrackColor, inactiveTrackColor, thumbColor, inactiveTrackColor, inactiveTrackColor),
+            modifier = modifier, enabled = enabled, diameter = thumbSize,
+            onDragStart = { start() }, onDragEnd = { end() },
+        )
+        return
+    }
     BoxWithConstraints {
         val normalizedValue =
             (value - valueRange.start) / (valueRange.endInclusive - valueRange.start)
@@ -141,7 +158,7 @@ fun AppSlider(
                         .background(color = if (enabled) activeTrackColor else inactiveTrackColor),
                 )
             }
-            Surface(
+            ControlSurface(
                 modifier = Modifier
                     .offset {
                         IntOffset(thumbOffset.toInt(), 0)
@@ -149,6 +166,7 @@ fun AppSlider(
                     .size(thumbSize),
                 shape = StarTheme.shapes.pill,
                 color = thumbColor,
+                enabled = enabled,
                 elevation = 2.dp,
             ) {
                 // 可以在此处添加滑块上的内容
@@ -181,8 +199,24 @@ fun AppContinuousSlider(
     colors: AppSliderColors,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+) = ContinuousSlider(value, onValueChange, onValueChangeFinished, onValueChangeCancelled, colors, modifier, enabled)
+
+@Composable
+private fun ContinuousSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    onValueChangeCancelled: () -> Unit,
+    colors: AppSliderColors,
+    modifier: Modifier,
+    enabled: Boolean,
+    diameter: Dp = ProgressThumbRadius * 2,
+    onDragStart: () -> Unit = {},
+    onDragEnd: () -> Unit = {},
 ) {
     val fraction = value.coerceIn(0f, 1f)
+    val glass = StarTheme.material == StarMaterial.LiquidGlass
+    val inset = if (glass) diameter * .775f else ProgressThumbRadius
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val interactionSource = remember { MutableInteractionSource() }
     val focusRequester = remember { FocusRequester() }
@@ -196,7 +230,7 @@ fun AppContinuousSlider(
 
     val gestures = if (enabled) {
         Modifier
-            .pointerInput(isRtl) {
+            .pointerInput(isRtl, inset) {
                 detectTapGestures(
                     onPress = {
                         pressed = true
@@ -208,13 +242,13 @@ fun AppContinuousSlider(
                     },
                     onTap = { position ->
                         keyboardValue = null
-                        update(sliderFraction(position.x, size.width.toFloat(), ProgressThumbRadius.toPx(), isRtl))
+                        update(sliderFraction(position.x, size.width.toFloat(), inset.toPx(), isRtl))
                         focusRequester.requestFocus()
                         finish()
                     },
                 )
             }
-            .pointerInput(isRtl) {
+            .pointerInput(isRtl, inset) {
                 try {
                     // 横向拖动消费位移，点击检测器会取消，因此一次手势只提交一次。
                     // A horizontal drag consumes motion, cancelling the tap so a gesture commits only once.
@@ -222,24 +256,28 @@ fun AppContinuousSlider(
                         onDragStart = {
                             keyboardValue = null
                             dragging = true
+                            onDragStart()
                         },
                         onHorizontalDrag = { change, _ ->
-                            update(sliderFraction(change.position.x, size.width.toFloat(), ProgressThumbRadius.toPx(), isRtl))
+                            update(sliderFraction(change.position.x, size.width.toFloat(), inset.toPx(), isRtl))
                         },
                         onDragEnd = {
                             dragging = false
                             focusRequester.requestFocus()
                             finish()
+                            onDragEnd()
                         },
                         onDragCancel = {
                             dragging = false
                             cancel()
+                            onDragEnd()
                         },
                     )
                 } finally {
                     if (dragging) {
                         dragging = false
                         cancel()
+                        onDragEnd()
                     }
                 }
             }
@@ -305,6 +343,29 @@ fun AppContinuousSlider(
             .then(gestures),
         contentAlignment = Alignment.CenterStart,
     ) {
+        if (glass) {
+            val width = if (constraints.hasBoundedWidth) maxWidth else minWidth
+            // A tap glides to its destination. Drags bypass the spring; value callbacks never wait for the animation.
+            val position = if (dragging || !enabled) fraction else animateFloatAsState(
+                fraction, spring(.86f, 590f, visibilityThreshold = .0005f), label = "sliderPosition",
+            ).value.coerceIn(0f, 1f)
+            val x = inset + (width - inset * 2).coerceAtLeast(0.dp) * position
+            StarGlassBackdrop(
+                modifier = Modifier.matchParentSize(),
+                background = {
+                    Canvas(Modifier.align(Alignment.Center).fillMaxWidth().height(diameter * .57f).glassTrack(inactiveColor)) {
+                        val thumb = if (isRtl) size.width - x.toPx() else x.toPx()
+                        val stroke = size.height
+                        val start = if (isRtl) size.width - stroke / 2 else stroke / 2
+                        drawLine(activeColor, Offset(start, center.y), Offset(thumb, center.y), stroke, StrokeCap.Round,
+                            alpha = StarGlass.tintAlpha)
+                    }
+                },
+            ) {
+                GlassThumb(x, diameter, position, enabled && (pressed || dragging), enabled && focused, thumbColor, slider = true)
+            }
+            return@BoxWithConstraints
+        }
         Canvas(Modifier.matchParentSize()) {
             val inset = ProgressThumbRadius.toPx().coerceAtMost(size.width / 2)
             val start = if (isRtl) size.width - inset else inset
@@ -333,8 +394,7 @@ fun AppContinuousSlider(
                         drawCircle(thumbColor.copy(alpha = 0.12f), radius = 24.dp.toPx())
                     }
                 }
-                .shadow(elevation, CircleShape, clip = false)
-                .background(thumbColor, CircleShape),
+                .surface(CircleShape, thumbColor, elevation = elevation, enabled = enabled),
         )
     }
 }

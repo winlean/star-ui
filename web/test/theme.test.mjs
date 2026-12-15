@@ -5,7 +5,7 @@ import { createRenderer, defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import {
   createStarColorScheme, starColorSchemeStyle, starDarkColorScheme, starLightColorScheme,
-  useStarColorScheme, StarTheme, StarDialog, StarToast
+  useStarColorScheme, useStarMaterial, useStarGlassSupport, StarTheme, StarDialog, StarToast, StarTabs, StarSlider, StarSwitch
 } from '../dist/index.js'
 
 const exportedTokens = JSON.parse(readFileSync(new URL('../src/generated/tokens.json', import.meta.url), 'utf8'))
@@ -165,11 +165,221 @@ const Probe = defineComponent({
   props: ['name'],
   setup(props) {
     const scheme = useStarColorScheme()
-    return () => h('span', { 'data-scope': props.name, scheme: scheme.value })
+    const material = useStarMaterial()
+    return () => h('span', { 'data-scope': props.name, scheme: scheme.value, material: material.value })
   }
 })
 
 async function tick() { await nextTick(); await nextTick() }
+
+test('material toggles independently of color and propagates to nested themes and teleports without remounting', async () => {
+  const { renderer, root, body } = host()
+  const material = ref()
+  const app = renderer.createApp({
+    render: () => h(StarTheme, { material: material.value, 'data-scope': 'outer' }, {
+      default: () => h(StarTheme, { mode: 'dark', colors: { primary: '#58a' }, 'data-scope': 'inner' }, {
+        default: () => [
+          h(Probe, { name: 'inherited' }), h(StarToast),
+          h(StarTheme, { material: 'classic' }, { default: () => h(Probe, { name: 'plain' }) })
+        ]
+      })
+    })
+  })
+  app.mount(root)
+  await tick()
+  const probe = byScope(root, 'inherited')
+  const [toast] = toasts(body)
+  for (const selected of [undefined, 'liquid-glass', 'classic']) {
+    material.value = selected
+    await tick()
+    const expected = selected ?? 'classic'
+    assert.equal(byScope(root, 'inherited'), probe)
+    assert.equal(probe.props.material, expected)
+    assert.deepEqual(probe.props.scheme, starDarkColorScheme('#58a'))
+    assert.equal(byScope(root, 'plain').props.material, 'classic')
+    assert.equal(byScope(root, 'inner').props['data-star-material'], expected)
+    assert.equal(toasts(body)[0], toast)
+    assert.equal(toast.props['data-star-material'], expected)
+    const lenses = descendants(root).filter(node => node.tag === 'filter')
+    const filters = ['--star-glass-lens', '--star-glass-thumb-filter', '--star-glass-card-filter']
+    assert.equal(lenses.length, expected === 'liquid-glass' ? filters.length : 0)
+    filters.forEach((key, i) => assert.equal(byScope(root, 'outer').props.style?.[key], lenses.length ? `url(#${lenses[i].props.id})` : undefined))
+  }
+  app.unmount()
+})
+
+test('browser floors guard known regressions; parsing SVG alone never enables refraction', async t => {
+  const previous = globalThis.window
+  t.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous })
+  const media = { matches: false, addEventListener() {}, removeEventListener() {} }
+  const cases = [
+    ['Chrome/142.0', 'classic'], ['Chrome/143.0', 'refractive'], ['HeadlessChrome/143', 'refractive'],
+    ['Chrome/143.0 Edg/142.0', 'classic'], ['Chrome/143.0 Edg/143.0', 'refractive'],
+    ['Android; wv) Version/4.0 Chrome/143.0 Mobile Safari/537.36', 'refractive'],
+    ['Firefox/145.0', 'classic'], ['Firefox/146.0', 'frosted'],
+    ['Version/26.3 Safari/605.1', 'classic'], ['Version/26.4 Safari/605.1', 'frosted'],
+    ['iPhone Version/26.3 Mobile Safari/604.1', 'classic'], ['iPad Version/26.4 Mobile Safari/604.1', 'frosted'],
+    ['iPhone CriOS/158.0 Mobile Safari/604.1', 'frosted'], ['Unknown', 'frosted'],
+    ['Chrome/143', 'frosted', value => !value.startsWith('url(')],
+    ['Chrome/143', 'classic', value => !value.startsWith('blur(')]
+  ]
+  for (const [userAgent, expected, accepts = () => true] of cases) {
+    globalThis.window = {
+      navigator: { userAgent }, CSSScopeRule: class {}, ResizeObserver: class {}, SVGFEDisplacementMapElement: class {},
+      CSS: { supports: (_, value = '') => accepts(value) }, matchMedia: () => media
+    }
+    const { renderer, root } = host()
+    const app = renderer.createApp({ setup() {
+      const support = useStarGlassSupport()
+      return () => h('div', { mode: support.value })
+    } })
+    app.mount(root)
+    await tick()
+    assert.equal(root.children[0].props.mode, expected, userAgent)
+    app.unmount()
+  }
+})
+
+test('glass preference changes reach nested themes and toasts without changing the requested material', async t => {
+  const saved = { window: globalThis.window, document: globalThis.document }
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key]
+      else globalThis[key] = value
+    }
+  })
+  const listeners = new Set()
+  const reduce = { matches: false,
+    addEventListener: (_, listener) => listeners.add(listener), removeEventListener: (_, listener) => listeners.delete(listener) }
+  globalThis.window = {
+    navigator: { userAgent: 'Firefox/146.0' }, CSSScopeRule: class {}, ResizeObserver: class {}, CSS: { supports: () => true },
+    matchMedia: query => {
+      if (query === '(prefers-color-scheme: dark)') return undefined
+      assert.equal(query, '(forced-colors: active), (prefers-reduced-transparency: reduce)')
+      return reduce
+    }
+  }
+  globalThis.document = { documentElement: { getAttribute: () => null }, createElement: () => ({ getContext: () => null }) }
+  const { renderer, root, body } = host()
+  const app = renderer.createApp({ render: () => h(StarTheme, { material: 'liquid-glass' }, () =>
+    h(StarTheme, { mode: 'dark' }, () => [h(Probe, { name: 'child' }), h(StarToast)])) })
+  app.mount(root)
+  await tick()
+  assert.equal(listeners.size, 1)
+  const child = byScope(root, 'child')
+  for (const active of [false, true, false]) {
+    reduce.matches = active
+    for (const notify of listeners) notify()
+    await tick()
+    const expected = active ? 'classic' : 'liquid-glass'
+    assert.equal(child.props.material, expected)
+    assert.equal(toasts(body)[0].props['data-star-material'], expected)
+    assert.equal(descendants(body).some(node => node.tag === 'filter'), false)
+    assert.equal(toasts(body)[0].props.style?.['--star-glass-lens'], undefined)
+  }
+  app.unmount()
+  assert.equal(listeners.size, 0)
+})
+
+test('glass SSR gives independent providers distinct lenses without changing the CSS color mode', async () => {
+  const html = await renderToString(h('main', [h(StarTheme, { material: 'liquid-glass' }), h(StarTheme, { material: 'liquid-glass' })]))
+  assert.doesNotMatch(html, /color-scheme:|--star-color-/)
+  assert.equal(new Set([...html.matchAll(/<filter id="([^"]+)"/g)].map(match => match[1])).size, 6)
+  assert.match(html, /data-star-material="liquid-glass"/)
+})
+
+test('teleported glass uses the nearest live lens without copying filters into colour-only scopes', async () => {
+  const { renderer, root, body } = host()
+  const material = ref()
+  const app = renderer.createApp({ render: () => h(StarTheme, { material: 'liquid-glass', 'data-scope': 'root' }, () =>
+    h(StarTheme, { colors: { primary: '#abc' }, material: material.value, 'data-scope': 'local' }, () => h(StarToast))) })
+  app.mount(root)
+  await tick()
+  const [toast] = toasts(body)
+  const key = '--star-glass-card-filter'
+  const inherited = byScope(root, 'root').props.style[key]
+  assert.match(inherited, /^url\(#star-glass-.*-card\)$/)
+  for (const selected of [undefined, 'liquid-glass', 'classic', undefined]) {
+    material.value = selected
+    await tick()
+    const local = byScope(root, 'local').props.style[key]
+    if (selected === 'liquid-glass') assert.ok(local && local !== inherited)
+    else assert.equal(local, undefined)
+    assert.equal(toast.props.style[key], selected === undefined ? inherited : local)
+    assert.equal(toast.props.style['--star-color-primary'], '#aabbcc')
+    assert.equal(descendants(body).filter(node => node.tag === 'filter').length, selected === 'liquid-glass' ? 6 : 3)
+  }
+  app.unmount()
+})
+
+test('track and label lenses are decorative and only added to enabled glass controls', async () => {
+  const items = [{ value: 1, label: 'First' }, { value: 2, label: 'Second' }]
+  const controls = disabled => [
+    h(StarTabs, { variant: 'segmented', disabled, items, modelValue: 2 }),
+    h(StarSlider, { label: 'Value', disabled, modelValue: .25 }),
+    h(StarSwitch, { label: 'Motion', disabled })
+  ]
+  const html = await renderToString(h(StarTheme, { material: 'liquid-glass' }, () => [
+    ...controls(false), ...controls(true), h(StarTheme, { material: 'classic' }, () => controls(false))
+  ]))
+  assert.equal(html.match(/type="range"/g)?.length, 3)
+  assert.equal(html.match(/role="switch"/g)?.length, 3)
+  assert.equal(html.match(/role="tab"/g)?.length, 6)
+  for (const marker of ['star-tabs__lens', 'star-slider__thumb']) {
+    const tags = Array.from(html.matchAll(/<span [^>]*>/g), ([tag]) => tag).filter(tag => tag.includes(marker))
+    assert.equal(tags.length, 1)
+    assert.match(tags[0], /aria-hidden="true"/)
+  }
+})
+
+test('disabling a glass range keeps its native input, snapped position and accessible value without a second thumb', async () => {
+  const { renderer, root } = host()
+  const disabled = ref(false)
+  const material = ref('liquid-glass')
+  const app = renderer.createApp({ render: () => h(StarTheme, { material: material.value }, () => h(StarSlider, {
+    label: 'Sync', min: 5, max: 25, step: 5, modelValue: 14, valueLabel: '15 min', disabled: disabled.value
+  })) })
+  app.mount(root)
+  const range = descendants(root).find(node => node.tag === 'input')
+  for (const [theme, inactive] of [['liquid-glass', true], ['liquid-glass', false], ['classic', true], ['classic', false]]) {
+    material.value = theme
+    disabled.value = inactive
+    await tick()
+    assert.equal(descendants(root).find(node => node.tag === 'input'), range)
+    assert.equal(range.props.disabled, inactive)
+    assert.equal(range.props.value, 15)
+    assert.equal(range.props['aria-valuetext'], '15 min')
+    assert.equal(range.parent.props.style?.['--star-slider-progress'], theme === 'liquid-glass' ? .5 : undefined)
+    assert.equal(descendants(root).some(node => node.props.class === 'star-slider__thumb'), theme === 'liquid-glass' && !inactive)
+  }
+  app.unmount()
+})
+
+test('dragging a glass tab previews intermediate positions and commits once, never on a disabled tab', async () => {
+  const { renderer, root } = host()
+  const changed = []
+  const app = renderer.createApp({ render: () => h(StarTheme, { material: 'liquid-glass' }, () => h(StarTabs, {
+    variant: 'segmented', modelValue: 0, onChange: n => changed.push(n),
+    items: [0, 1, 2].map(value => ({ value, label: String(value), disabled: value === 1 }))
+  })) })
+  app.mount(root)
+  const list = descendants(root).find(node => node.props.role === 'tablist')
+  const lens = descendants(root).find(node => node.props.class === 'star-tabs__lens')
+  list.getBoundingClientRect = () => ({ left: 0, right: 300, width: 300 })
+  list.setPointerCapture = () => {}
+  const event = { pointerId: 7, isPrimary: true, button: 0, buttons: 1, target: { closest: () => true } }
+  for (const x of [150, 250]) {
+    list.props.onPointerdown({ ...event, clientX: 50 })
+    list.props.onPointermove({ ...event, clientX: x })
+    await tick()
+    assert.equal(lens.props.style['--star-tab-index'], (x - 50) / 100)
+    assert.deepEqual(changed, [])
+    list.props.onPointerup({ ...event, type: 'pointerup', clientX: x })
+    await tick()
+  }
+  assert.deepEqual(changed, [2])
+  app.unmount()
+})
 
 test('nested providers inherit semantic inputs reactively, native dialogs stay scoped and body toasts keep the nearest theme', async () => {
   const { renderer, root, body } = host()

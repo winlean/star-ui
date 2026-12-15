@@ -1,9 +1,9 @@
 package com.zxhhyj.ui.basic
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -29,17 +29,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.zxhhyj.ui.resources.Res
@@ -52,6 +55,9 @@ import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.vectorResource
 
 val LocalAppBackHandler = compositionLocalOf<(() -> Unit)?> { null }
+
+/** Accessible name of the page-level back action, localized by the host. */
+val LocalAppBackLabel = compositionLocalOf { "Back" }
 
 /** 常驻页面导航控件插槽；宿主可提供后退／前进，不改变标题栏高度。 / Host-provided persistent history controls without adding another toolbar row. */
 val LocalAppNavigationControls = compositionLocalOf<(@Composable () -> Unit)?> { null }
@@ -84,6 +90,17 @@ fun captureAppTopBarProgress() = AppTopBarProgress.captureAll()
 private val adaptiveToolbarHeight
     @Composable get() = currentAdaptiveLayout.toolbarHeight.dp
 
+@Composable
+private fun ToolbarSurface(
+    modifier: Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    LayeredSurface(modifier, RectangleShape, StarTheme.colors.background, overlay = true) {
+        Box(Modifier.padding(horizontal = adaptiveContentHorizontalPadding), contentAlignment = contentAlignment, content = content)
+    }
+}
+
 /** 普通导航标题：固定栏与折叠后的标题共用，不随屏幕宽度放大。 / Shared navigation-title style for fixed and collapsed bars. */
 private val navigationTitleTextStyle
     @Composable get() = StarTheme.typography.navigationTitle.copy(
@@ -100,11 +117,11 @@ private fun BackButton() {
     ) {
         Icon(
             imageVector = vectorResource(Res.drawable.ic_material_keyboard_arrow_right),
-            contentDescription = null,
-            tint = StarTheme.colors.primary,
+            contentDescription = LocalAppBackLabel.current,
+            tint = secondaryContentColor(accent = true),
             modifier = Modifier
                 .size(StarTheme.sizes.backIcon)
-                .rotate(180f)
+                .rotate(if (LocalLayoutDirection.current == LayoutDirection.Ltr) 180f else 0f)
         )
     }
 }
@@ -231,7 +248,7 @@ fun rememberEnterAlwaysStarTopBarScrollBehavior(): StarTopBarScrollBehavior =
 @Composable
 private fun rememberPersistedTopBarScrollBehavior(enterAlways: Boolean): StarTopBarScrollBehavior {
     val key = LocalAppTopBarKey.current
-    val behavior = remember { StarTopBarScrollBehavior(enterAlways = enterAlways) }
+    val behavior = remember(key, enterAlways) { StarTopBarScrollBehavior(enterAlways = enterAlways) }
     DisposableEffect(key, behavior) {
         AppTopBarProgress.register(key, behavior.state)
         onDispose { AppTopBarProgress.unregister(key) }
@@ -278,7 +295,7 @@ fun AppCenterTopBar(
     // 这几个值会立刻被同一帧的 offset/padding 读取，Compose/Web 上会抛
     // performMeasureAndLayout called during measure layout。
     var measuredHeight by remember { mutableIntStateOf(0) }
-    LaunchedEffect(measuredHeight) {
+    LaunchedEffect(topBarState, measuredHeight) {
         if (measuredHeight > 0) {
             // 固定标题栏没有折叠距离，滚动行为不会消费滚动。
             topBarState.expandedHeight = measuredHeight
@@ -290,7 +307,7 @@ fun AppCenterTopBar(
     val widestActionWidth = maxOf(leadingWidth, trailingWidth)
     val titleHorizontalPadding = with(LocalDensity.current) { widestActionWidth.toDp() } +
         if (widestActionWidth > 0) actionSpacing else 0.dp
-    Box(
+    ToolbarSurface(
         modifier = modifier
             .fillMaxWidth()
             .onSizeChanged { size ->
@@ -301,9 +318,7 @@ fun AppCenterTopBar(
             }
             .clickable(enabled = false) {
                 // 阻止点击穿透到底层内容。 / Prevent clicks from reaching the content below.
-            }
-            .background(StarTheme.colors.background)
-            .padding(horizontal = adaptiveContentHorizontalPadding)
+            },
     ) {
         Box(
             modifier = Modifier
@@ -385,10 +400,10 @@ fun AppTopBar(
     // 同 AppCenterTopBar：测量结果先记账，帧后再写回，避免测量阶段改布局状态
     var measuredHeight by remember { mutableIntStateOf(0) }
     var measuredCollapsedHeight by remember { mutableIntStateOf(0) }
-    LaunchedEffect(measuredCollapsedHeight) {
+    LaunchedEffect(topBarState, measuredCollapsedHeight) {
         if (measuredCollapsedHeight > 0) topBarState.collapsedHeight = measuredCollapsedHeight
     }
-    LaunchedEffect(measuredHeight) {
+    LaunchedEffect(topBarState, measuredHeight) {
         if (measuredHeight > 0) {
             topBarState.expandedHeight = measuredHeight
             // 布局变化后把偏移重新夹回新的折叠范围
@@ -427,16 +442,13 @@ fun AppTopBar(
                     .zIndex(1f)
                     .onSizeChanged { measuredCollapsedHeight = it.height }
             ) {
-            Box(
+            ToolbarSurface(
                 modifier = Modifier
                     .clickable(enabled = false) {
                         // 阻止点击穿透到底层内容。 / Prevent clicks from reaching the content below.
                     }
                     .height(adaptiveToolbarHeight)
-                    .fillMaxWidth()
-                    .clipToBounds()
-                    .background(StarTheme.colors.background)
-                    .padding(horizontal = adaptiveContentHorizontalPadding),
+                    .fillMaxWidth(),
                 contentAlignment = Alignment.CenterEnd,
                 content = {
                     Box(
@@ -488,22 +500,24 @@ fun AppTopBar(
                 AppDivider(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .alpha(topBarState.progress)
+                        .graphicsLayer {
+                            // Scroll updates only this layer, not the title, actions or frosted surface.
+                            alpha = topBarState.progress
+                            clip = alpha < 1f
+                        }
                 )
             }
             }
             Box(modifier = Modifier
-                // 展开区必须有实底，内容滚动到标题下方时不会透出来；工具栏用 zIndex 盖在它上面。
-                // The expanded area needs an opaque background so scrolled content cannot show through;
-                // the toolbar sits above it via zIndex.
+                // Clip in the original slot before translating: a translucent toolbar cannot hide the old title.
+                .clipToBounds()
                 .offset {
                     return@offset IntOffset(
                         x = 0,
                         y = topBarState.heightOffset.roundToInt()
                     )
                 }
-                .background(StarTheme.colors.background)
-                .clipToBounds()
+                .surface(RectangleShape, StarTheme.colors.background, overlay = true)
                 .onSizeChanged {
                     contentSize = it
                 }

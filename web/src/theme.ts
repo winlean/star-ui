@@ -1,6 +1,7 @@
-import { computed, inject, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, useId } from 'vue'
 import type { ComputedRef, InjectionKey } from 'vue'
 import { starTokens, starVar } from './generated/tokens'
+import { useStarGlassSupport } from './glass-support'
 
 export type StarColorInput = string | {
   readonly red: number
@@ -22,6 +23,7 @@ export interface StarBaseColors {
 export type StarColorRole = keyof typeof starTokens.color
 export type StarColorScheme = Readonly<Record<StarColorRole, string>> & { readonly isDark: boolean }
 export type StarThemeMode = 'light' | 'dark' | 'system'
+export type StarMaterial = 'classic' | 'liquid-glass'
 
 type Color = { red: number; green: number; blue: number; alpha: number }
 type ResolvedMode = Exclude<StarThemeMode, 'system'>
@@ -191,6 +193,9 @@ function useThemePreferences() {
 interface ThemeContext {
   base: ComputedRef<StarBaseColors>
   scheme: ComputedRef<StarColorScheme>
+  material: ComputedRef<StarMaterial>
+  lensId: string
+  lenses: ComputedRef<Record<string, string> | undefined>
   style: ComputedRef<ReturnType<typeof starColorSchemeStyle> | undefined>
   preferences: ReturnType<typeof useThemePreferences>
 }
@@ -199,10 +204,25 @@ const themeKey: InjectionKey<ThemeContext> = Symbol('star-ui.theme')
 
 export function provideStarTheme(
   colors: () => Partial<StarBaseColors> | undefined,
-  mode: () => StarThemeMode | undefined
+  mode: () => StarThemeMode | undefined,
+  requestedMaterial: () => StarMaterial | undefined
 ): ThemeContext {
   const parent = inject(themeKey, undefined)
   const preferences = parent?.preferences ?? useThemePreferences()
+  const support = useStarGlassSupport()
+  const material = computed(() => support.value === 'classic' ? 'classic' : requestedMaterial() ?? parent?.material.value ?? 'classic')
+  // A teleported surface cannot inherit the CSS URLs from its theme's DOM subtree.
+  // Share the nearest set of filters, including through colour-only providers.
+  const lensId = `star-glass-${useId()}`
+  const lenses = computed(() => {
+    if (material.value !== 'liquid-glass' || support.value !== 'refractive') return undefined
+    if (requestedMaterial() === undefined) return parent?.lenses.value
+    return {
+      '--star-glass-lens': `url(#${lensId})`,
+      '--star-glass-thumb-filter': `url(#${lensId}-thumb)`,
+      '--star-glass-card-filter': `url(#${lensId}-card)`
+    }
+  })
   const base = computed(() => {
     const requested = mode()
     const inherited = requested === undefined && parent ? parent.base.value : baseColors(
@@ -222,7 +242,7 @@ export function provideStarTheme(
   const scheme = computed(() => createStarColorScheme(base.value))
   const style = computed(() => colors() !== undefined || mode() !== undefined || parent?.style.value !== undefined
     ? starColorSchemeStyle(scheme.value) : undefined)
-  const context = { base, scheme, style, preferences }
+  const context = { base, scheme, material, style, preferences, lensId, lenses }
   provide(themeKey, context)
   return context
 }
@@ -234,6 +254,13 @@ export function useStarColorScheme(): ComputedRef<StarColorScheme> {
   return computed(() => createStarColorScheme(baseColors(preferences.documentMode.value ?? preferences.system.value)))
 }
 
+export function useStarMaterial(): ComputedRef<StarMaterial> {
+  return inject(themeKey, undefined)?.material ?? computed(() => 'classic')
+}
+
 export function useScopedStarThemeStyle() {
-  return inject(themeKey, undefined)?.style
+  const context = inject(themeKey, undefined)
+  return context && computed(() => context.lenses.value
+    ? { ...context.style.value, ...context.lenses.value }
+    : context.style.value)
 }

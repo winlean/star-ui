@@ -24,7 +24,7 @@ fun Card(
     elevation: Dp = StarElevation.none,
     content: @Composable () -> Unit,
 ) {
-    Surface(
+    LayeredSurface(
         modifier = modifier,
         shape = shape,
         color = backgroundColor,

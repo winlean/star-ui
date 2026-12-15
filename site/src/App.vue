@@ -12,14 +12,16 @@ import {
   StarSidebar,
   StarShapes,
   StarSwitch,
+  StarTheme,
+  type StarMaterial,
   vStarShape,
   StarTextField
 } from '@star/ui'
 import * as starUi from '@star/ui'
 import SiteIcon from './components/SiteIcon.vue'
 import { starTokens, starVar } from '@star/ui/tokens'
-import fontLicenseUrl from '@star/ui/font-license.txt?url&no-inline'
 import Spec from './components/Spec.vue'
+import MaterialPreview from './components/MaterialPreview.vue'
 import InteractiveExamples from './components/InteractiveExamples.vue'
 import StructureExamples from './components/StructureExamples.vue'
 import AdaptiveExamples from './components/AdaptiveExamples.vue'
@@ -34,6 +36,7 @@ const textRoles = Object.entries(starTokens.text)
 const spacing = Object.entries(starTokens.spacing)
 const radius = Object.entries(starTokens.radius)
 
+const material = ref<StarMaterial>(typeof location !== 'undefined' && new URLSearchParams(location.search).has('glass') ? 'liquid-glass' : 'classic')
 const wrap = ref('')
 const search = ref('Star Music')
 const invalidEmail = ref('not-an-email')
@@ -50,6 +53,7 @@ const navigationItems = [
 ]
 const nav = [
   { id: 'tokens', label: '令牌' },
+  { id: 'material', label: '主题材质' },
   { id: 'colors', label: '语义色' },
   { id: 'typography', label: '字级' },
   { id: 'spacing', label: '间距与圆角' },
@@ -88,9 +92,9 @@ const usage = computed(() => ({
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-6xl gap-star-xxl px-star-lg">
+  <StarTheme :material="material" class="showcase mx-auto flex w-full max-w-6xl gap-star-xxl px-star-lg">
     <aside class="hidden w-44 flex-none py-star-xxl lg:block">
-      <div class="sticky top-star-xl flex max-h-[calc(100dvh-40px)] flex-col gap-star-sm overflow-auto pb-star-md">
+      <StarCard :pad="false" class="index-card sticky top-star-xl flex max-h-[calc(100dvh-40px)] flex-col gap-star-sm overflow-auto p-star-md">
         <p class="text-star-micro tracking-[0.08em] text-star-on-surface-variant uppercase">目录</p>
         <a
           v-for="item in nav"
@@ -98,12 +102,12 @@ const usage = computed(() => ({
           :href="`#${item.id}`"
           class="text-star-label text-star-on-surface-variant no-underline hover:text-star-primary"
         >{{ item.label }}</a>
-      </div>
+      </StarCard>
     </aside>
 
     <main class="min-w-0 flex-1 pb-star-huge">
       <header id="tokens" class="scroll-mt-star-xl pt-star-xxl pb-star-huge">
-        <p class="text-star-micro tracking-[0.08em] text-star-primary uppercase">Star UI · 0.1.0</p>
+        <a class="text-star-micro tracking-[0.08em] text-star-primary uppercase" href="./">Star UI · 全屏示例 →</a>
         <h1 class="mt-star-sm text-star-display text-star-on-surface">组件与令牌</h1>
         <p class="mt-star-md max-w-2xl text-star-body text-star-on-surface-variant">
           同一份令牌同时喂给 Compose 与网页：这里展示的每个颜色、字号、圆角都来自
@@ -115,6 +119,7 @@ const usage = computed(() => ({
           <StarChip>{{ colorKeys.length }} 个语义色</StarChip>
           <StarChip>{{ textRoles.length }} 个字级</StarChip>
         </div>
+        <MaterialPreview v-model="material" :sections="nav" />
         <nav aria-label="组件目录" class="mt-star-lg flex flex-wrap gap-star-md lg:hidden">
           <a v-for="item in nav" :key="item.id" :href="`#${item.id}`" class="text-star-caption text-star-on-surface-variant hover:text-star-primary">{{ item.label }}</a>
         </nav>
@@ -136,14 +141,7 @@ const usage = computed(() => ({
       </Spec>
 
       <!-- 字级 -->
-      <Spec id="typography" title="字级" note="字重与行高随令牌一起导出，网页与 Compose 用同一字体及数值。">
-        <div class="flex flex-wrap items-baseline justify-between gap-star-md">
-          <div>
-            <span class="text-star-detail-title">{{ starTokens.fontFamily }}</span>
-            <p class="text-star-caption text-star-on-surface-variant">本软件使用 HarmonyOS Sans 字体 · © Huawei Device Co., Ltd.</p>
-          </div>
-          <a :href="fontLicenseUrl" target="_blank" rel="noreferrer" class="text-star-caption text-star-primary underline">HarmonyOS Sans 字体许可</a>
-        </div>
+      <Spec id="typography" title="字级" note="令牌只定义大小、字重与行高；字体由应用层决定，Star UI 不打包也不指定字体。">
         <div class="divide-y divide-star-outline/60">
           <div v-for="[name, style] in textRoles" :key="name" class="flex items-baseline justify-between gap-star-md py-star-sm">
             <span :style="{ fontSize: style.size + 'px', fontWeight: style.weight, lineHeight: style.lineHeight ?? 1.3 }">
@@ -343,5 +341,5 @@ const usage = computed(() => ({
 
       <StateExamples />
     </main>
-  </div>
+  </StarTheme>
 </template>

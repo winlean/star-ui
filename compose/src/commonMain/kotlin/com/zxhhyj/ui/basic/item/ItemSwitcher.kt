@@ -13,14 +13,8 @@ fun ItemSwitcher(
     onCheckedChange: ((Boolean) -> Unit),
 ) {
     Item(icon = icon, text = text, subText = subText, enabled = enabled, actions = {
-        if (enabled) {
-            AppSwitch(
-                checked = checked,
-                onCheckedChange = onCheckedChange
-            )
-        }
+        AppSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }) {
         onCheckedChange.invoke(!checked)
     }
 }
-

@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    `maven-publish`
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
 }
@@ -39,7 +40,6 @@ kotlin {
 }
 
 val generatedWebDir = layout.projectDirectory.dir("../web/src/generated")
-val sharedFontResources = layout.projectDirectory.dir("../compose/src/commonMain/composeResources")
 
 tasks.register<JavaExec>("exportWeb") {
     group = "export"
@@ -50,5 +50,5 @@ tasks.register<JavaExec>("exportWeb") {
 
     classpath = compilation.output.allOutputs + files(compilation.runtimeDependencyFiles)
     mainClass.set("com.zxhhyj.starui.tokens.export.TokenExportKt")
-    args(generatedWebDir.asFile.absolutePath, sharedFontResources.asFile.absolutePath)
+    args(generatedWebDir.asFile.absolutePath)
 }

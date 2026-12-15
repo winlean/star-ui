@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -107,7 +109,11 @@ fun SlidingPanel(
             }
         }
 
-        Box(Modifier.fillMaxSize().padding(bottom = panelHeight)) { content() }
+        // 收起时面板位于正文的预留区，沿用外层背景，不必录制整页。
+        // The collapsed panel sits in the bottom padding. Only capture the body when they overlap.
+        val overlapsBody by remember(dragState, travel) { derivedStateOf { dragState.offset < travel } }
+        val panelLayer = if (overlapsBody) rememberGlassLayer(includePage = true) else null
+        Box(Modifier.fillMaxSize().then(panelLayer?.capture ?: Modifier).padding(bottom = panelHeight)) { content() }
 
         val overscrollThreshold = with(density) { (maxHeight * thresholdFraction).toPx() }
         val collapseOnOverscroll = remember(panelController, requestedState, gesturesEnabled, overscrollThreshold) {
@@ -145,7 +151,7 @@ fun SlidingPanel(
                     flingBehavior = flingBehavior,
                 ),
         ) {
-            panel()
+            CompositionLocalProvider(LocalGlassLayer provides (panelLayer ?: LocalGlassLayer.current), content = panel)
         }
     }
 }

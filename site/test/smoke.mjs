@@ -2,11 +2,24 @@ import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
+import { createServer, resolveConfig } from 'vite'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import * as starUi from '@star/ui'
 import { resolveStarAdaptiveLayout, starAdaptiveLayouts, starTokens } from '@star/ui/tokens'
+
+const library = JSON.parse(await readFile(new URL('../../web/package.json', import.meta.url), 'utf8'))
+const site = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+assert.equal(library.peerDependencies.vue, site.dependencies.vue)
+assert.equal(library.peerDependencies.vue, library.devDependencies.vue)
+const targets = ['chrome143', 'edge143', 'firefox146', 'safari26.4', 'ios26.4']
+for (const dir of ['../../web/', '../']) {
+  const root = fileURLToPath(new URL(dir, import.meta.url))
+  const { build } = await resolveConfig({ root }, 'build')
+  assert.deepEqual(build.target, targets, `JavaScript browser targets in ${dir}`)
+  assert.deepEqual(build.cssTarget, targets, `CSS browser targets in ${dir}`)
+}
+console.log('Verified Vue, JS and CSS minimum versions for the library and gallery.')
 
 const { compact, medium, expanded } = starAdaptiveLayouts
 for (const [width, profile] of [
@@ -78,6 +91,8 @@ try {
     assert.match(markup, new RegExp(`\\b${marker}\\b`), `${name} has no rendered example`)
   }
   assert.ok(html.includes(`${names.length} 个组件`))
+  assert.ok(html.includes('data-star-material="classic"'))
+  assert.ok(html.includes('aria-label="主题材质"') && html.includes('液态玻璃'))
   assert.ok(html.includes('role="tablist"'))
   assert.ok(html.includes('连续曲率与普通圆弧'))
   assert.ok(html.includes('真实 DOM 裁剪与边框'))
@@ -85,11 +100,44 @@ try {
   assert.ok(html.includes('role="alertdialog"'))
   assert.ok(!html.includes('star-player-bar'))
   assert.ok(html.includes('data-star-width-class="compact"'), 'Adaptive scaffold has a deterministic server-rendered size class')
-  for (const id of ['shapes', 'fields', 'selection', 'dialogs', 'primitives', 'settings', 'scaffold', 'adaptive', 'application-shell', 'collections', 'images-theme', 'states', 'details']) {
+  for (const id of ['material', 'shapes', 'fields', 'selection', 'dialogs', 'primitives', 'settings', 'language-settings', 'scaffold', 'adaptive', 'application-shell', 'project-detail', 'collections', 'images-theme', 'states', 'details']) {
     assert.ok(html.includes(`id="${id}"`), `Missing showcase section ${id}`)
     assert.ok(html.includes(`href="#${id}"`), `Missing navigation link ${id}`)
   }
   console.log(`Rendered all ${names.length} exported Vue components and checked the showcase navigation.`)
+
+  const { default: Gallery } = await vite.ssrLoadModule('/src/gallery/Gallery.vue')
+  const { galleryPath, navigation, pages, paths } = await vite.ssrLoadModule('/src/gallery/pages.ts')
+  const source = await readFile(new URL('../../compose/src/commonTest/kotlin/com/zxhhyj/ui/examples/GalleryPages.kt', import.meta.url), 'utf8')
+  const entries = Array.from(source.matchAll(/^\s*(\w+)\(\s*"([^"]+)",\s*"([^"]*)"(?:,\s*(\w+))?\s*\)[,;]/gm))
+  const reference = entries.map(([, name, title, caption, parent]) => {
+    const path = parent ? (parent === 'Overview' ? name : `${parent}/${name}`).toLowerCase() : ''
+    return { path, title, caption }
+  })
+  assert.deepEqual(paths, reference.map(({ path }) => path), 'Keep the same routes and transition order as the Compose gallery')
+  assert.deepEqual(navigation.map(({ id }) => id), ['', 'settings', 'details'])
+  for (const path of ['#material', '#project-detail', '#language-settings', '#constructor']) assert.equal(galleryPath(path), undefined)
+  for (const { path, title, caption } of reference) {
+    assert.equal(galleryPath(`#${path}`), path)
+    assert.equal(pages[path].caption, caption)
+    const page = createSSRApp(Gallery, { initialPath: path })
+    page.config.warnHandler = message => { throw new Error(`${path}: ${message}`) }
+    const html = await renderToString(page)
+    assert.ok(html.includes('data-star-material="liquid-glass"'))
+    assert.ok(html.includes('<main ') && html.includes(`aria-label="${title}"`), path)
+    assert.equal(html.includes('aria-label="Back"'), Boolean(path))
+    assert.equal(html.includes('class="star-bottom-nav"'), !path.includes('/'), 'On phones only top-level destinations have bottom navigation')
+    if (!path) {
+      const buttons = html.replace(/<!--.*?-->/g, '')
+      const overlays = [...buttons.matchAll(/>(Alert|Dialog|Sheet)<\/button>/g)].map(match => match[1])
+      assert.deepEqual(overlays, ['Dialog', 'Sheet'], 'The overview has one dialog entry and one bottom sheet')
+      assert.ok(!html.includes('role="alertdialog"'), 'The overview must not mount a duplicate alert')
+    }
+    for (const child of paths.filter(p => p && (p.includes('/') ? p.split('/')[0] : '') === path)) {
+      assert.ok(html.includes(`data-page="${child}"`), `Missing link to ${child}`)
+    }
+  }
+  console.log(`Rendered all ${paths.length} Vue gallery pages and verified deep links against Compose.`)
 } finally {
   await vite.close()
 }
@@ -120,31 +168,18 @@ for (const profile of Object.values(starAdaptiveLayouts)) {
 const assetsDir = new URL('../dist/assets/', import.meta.url)
 const assets = await readdir(assetsDir)
 const css = (await Promise.all(assets.filter(name => name.endsWith('.css')).map(name => readFile(new URL(name, assetsDir), 'utf8')))).join('\n')
-const generatedFonts = new URL('../../web/src/generated/fonts/', import.meta.url)
-const originalResources = new URL('../../compose/src/commonMain/composeResources/', import.meta.url)
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
-assert.equal(starTokens.fontFamily, 'HarmonyOS Sans SC')
-assert.ok(markup.includes(starTokens.fontFamily))
-assert.ok(markup.includes('HarmonyOS Sans 字体许可'))
-assert.ok(css.includes('@font-face'))
-assert.ok(css.includes('--star-font-family:'))
-assert.ok(css.includes('HarmonyOS Sans SC'))
-for (const face of starTokens.fontFaces) {
-  const original = await readFile(new URL(`font/${face.fileName}`, originalResources))
-  const generated = await readFile(new URL(face.fileName, generatedFonts))
-  assert.equal(digest(generated), digest(original), 'Web must receive the unmodified font')
-  const stem = face.fileName.replace(/\.ttf$/, '')
-  const builtName = assets.find(name => name.startsWith(`${stem}-`) && name.endsWith('.ttf'))
-  assert.ok(builtName, `Font did not reach production assets: ${face.fileName}`)
-  assert.ok(css.includes(builtName), `Font asset is not referenced by CSS: ${builtName}`)
-  assert.equal(digest(await readFile(new URL(builtName, assetsDir))), digest(original))
+assert.equal(starTokens.fontFamily, undefined)
+assert.equal(starTokens.fontFaces, undefined)
+assert.doesNotMatch(css, /@font-face|--star-font-family:/)
+assert.ok(!assets.some(name => /\.(ttf|otf|woff2?)$/.test(name)))
+console.log('Verified that font selection and loading remain with the host application.')
+assert.match(css, /data-star-material=["']?liquid-glass/)
+assert.match(css, /backdrop-filter:/)
+for (const key of ['surfaceAlpha', 'tintAlpha', 'shineAlpha', 'rimAlpha', 'shadeAlpha']) {
+  assert.ok(starTokens.glass[key] > 0 && starTokens.glass[key] < 1)
+  assert.ok(css.includes(`--star-glass-${key.replace('Alpha', '-alpha')}:`))
 }
-const fontLicense = await readFile(new URL('files/harmonyos_sans_license.txt', originalResources))
-assert.equal(digest(await readFile(new URL('LICENSE.txt', generatedFonts))), digest(fontLicense))
-const builtLicense = assets.find(name => name.startsWith('LICENSE-') && name.endsWith('.txt'))
-assert.ok(builtLicense, 'Font license must be available as a standalone website asset')
-assert.equal(digest(await readFile(new URL(builtLicense, assetsDir))), digest(fontLicense))
-console.log('Verified shared font family, byte-identical font assets and retained license.')
 const shapeLicense = assets.find(name => name.startsWith('kyant0-shapes-LICENSE-') && name.endsWith('.txt'))
 assert.ok(shapeLicense, 'The deployed shape port must retain the Kyant license')
 assert.equal(digest(await readFile(new URL(shapeLicense, assetsDir))), digest(await readFile(new URL('../../compose/licenses/kyant0-shapes-LICENSE.txt', import.meta.url))))

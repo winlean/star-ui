@@ -3,13 +3,19 @@ Star UI Compose
 This module includes and adapts source files and resources from the Star Music
 `designsystem` module, taken from the star-music-snapshot working tree
 (base revision 99ef39b, plus local changes). Star Music is licensed under the
-Apache License, Version 2.0 (see LICENSE). Generic components adapted from
-Star Music's core/ui and app modules are subject to the same license.
+MIT License; its copyright and permission notice is reproduced in
+licenses/star-music-LICENSE.txt and is retained here as the MIT terms require.
+Generic components adapted from Star Music's core/ui and app modules are
+covered by the same notice. This module as a whole is distributed under the
+Apache License, Version 2.0 (see LICENSE).
 
 The package com.kyant.shapes contains the continuous-curvature shape
 implementation vendored by Star Music from Kyant0/Shapes.
 Copyright 2026 Kyant. Apache License, Version 2.0; see
 licenses/kyant0-shapes-LICENSE.txt. The migrated shape sources are unchanged.
+These sources are used only for OpenHarmony. Other targets use the published
+Shapes and Backdrop libraries by Kyant (Apache License, Version 2.0), see
+https://github.com/Kyant0/Shapes and https://github.com/Kyant0/AndroidLiquidGlass.
 
 The check, keyboard_arrow_right, visibility and visibility_off vector resources
 in composeResources/drawable are Material Icons from Google, licensed under the
@@ -18,10 +24,3 @@ See LICENSE. The original vector resources are unchanged.
 
 ComposeToast was originally authored by markrenChina; the adapted source retains
 this attribution.
-
-This software uses HarmonyOS Sans SC. Copyright 2021 Huawei Device Co., Ltd.
-The original HarmonyOS Sans font contains copyright 2021–2024 Huawei Device Co., Ltd.
-It is bundled unmodified under the HarmonyOS Sans Fonts License Agreement, not
-Apache-2.0. See composeResources/files/harmonyos_sans_license.txt (under commonMain).
-Downstream software that embeds the font must prominently state its use and preserve
-its copyright and full license.

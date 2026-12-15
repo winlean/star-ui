@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -14,13 +15,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.zxhhyj.ui.theme.LocalContentColor
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarTheme
 
 @Composable
 fun LoadingContent(modifier: Modifier = Modifier.fillMaxSize()) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
+        if (StarTheme.material == StarMaterial.LiquidGlass) {
+            Card(shape = CircleShape) {
+                Box(Modifier.padding(StarTheme.spacing.md)) { CircularProgressIndicator() }
+            }
+        } else CircularProgressIndicator()
     }
 }
 
@@ -56,32 +63,38 @@ private fun StatusContent(
     iconSize: Dp,
     titleColor: Color,
 ) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    val glass = StarTheme.material == StarMaterial.LiquidGlass
+    val colors = StarTheme.colors
+    val body: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.padding(horizontal = StarTheme.spacing.xxl),
+            modifier = Modifier.padding(horizontal = StarTheme.spacing.xxl, vertical = if (glass) StarTheme.spacing.lg else 0.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(StarTheme.spacing.md),
         ) {
             if (icon != null) {
                 Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
-                    CompositionLocalProvider(LocalContentColor provides StarTheme.colors.onSurfaceDisabled) { icon() }
+                    CompositionLocalProvider(LocalContentColor provides if (glass) colors.glassLabel() else colors.onSurfaceDisabled) { icon() }
                 }
             }
             Text(
                 text = title,
-                color = titleColor,
+                color = if (glass) colors.onSurface else titleColor,
                 style = StarTheme.typography.emptyTitleStrong,
                 textAlign = TextAlign.Center,
             )
             if (!message.isNullOrBlank()) {
                 Text(
                     text = message,
-                    color = StarTheme.colors.onSurfaceVariant,
+                    color = if (glass) colors.glassLabel() else colors.onSurfaceVariant,
                     style = StarTheme.typography.caption,
                     textAlign = TextAlign.Center,
                 )
             }
             action?.invoke()
         }
+    }
+    // Frost the compact message, not its caller's (often full-screen) alignment box.
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (glass) Card(shape = StarTheme.shapes.input, content = body) else body()
     }
 }

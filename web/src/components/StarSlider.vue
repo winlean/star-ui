@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useAttrs, useId, watch } from 'vue'
+import { useStarMaterial } from '../theme'
 
 defineOptions({ inheritAttrs: false })
 
@@ -13,6 +14,7 @@ const props = withDefaults(defineProps<{
   valueLabel?: string
   showValue?: boolean
   disabled?: boolean
+  continuous?: boolean
 }>(), {
   min: 0,
   max: 1
@@ -27,6 +29,8 @@ const emit = defineEmits<{
 }>()
 
 const attrs = useAttrs()
+const material = useStarMaterial()
+const glass = computed(() => material.value === 'liquid-glass')
 const uid = useId()
 const inputId = computed(() => props.id ?? uid)
 const input = ref<HTMLInputElement>()
@@ -62,10 +66,39 @@ function change(event: Event) {
 
 let pointerId: number | undefined
 let pointerWindow: Window | null = null
+const held = ref(false)
+const dragging = ref(false)
+const speed = ref(0)
+let startX = 0
+let sampleX = 0
+let sampleTime = 0
+let settle: number | undefined
+
+// 只采样速度，位置和值交给原生控件。 / Sample speed only; the native range owns position and value.
+function trackSpeed(event: PointerEvent) {
+  if (event.pointerId !== pointerId) return
+  if (Math.abs(event.clientX - startX) >= 3) dragging.value = true
+  speed.value = Math.min(1, Math.abs(event.clientX - sampleX) / Math.max(8, event.timeStamp - sampleTime))
+  sampleX = event.clientX
+  sampleTime = event.timeStamp
+  pointerWindow?.clearTimeout(settle)
+  settle = pointerWindow?.setTimeout(() => { speed.value = 0 }, 65)
+}
+
+function onWindowBlur() {
+  cancelDrag()
+}
 
 function stopTracking() {
+  pointerWindow?.removeEventListener('pointermove', trackSpeed, true)
   pointerWindow?.removeEventListener('pointerup', endDrag, true)
   pointerWindow?.removeEventListener('pointercancel', cancelDrag, true)
+  pointerWindow?.removeEventListener('blur', onWindowBlur)
+  if (settle !== undefined) pointerWindow?.clearTimeout(settle)
+  settle = undefined
+  held.value = false
+  dragging.value = false
+  speed.value = 0
   pointerWindow = null
   pointerId = undefined
 }
@@ -73,7 +106,16 @@ function stopTracking() {
 function startDrag(event: PointerEvent) {
   if (props.disabled || event.button !== 0 || pointerId !== undefined) return
   pointerId = event.pointerId
-  pointerWindow = input.value?.ownerDocument.defaultView ?? null
+  pointerWindow = input.value?.ownerDocument?.defaultView ?? null
+  if (glass.value) {
+    held.value = true
+    startX = sampleX = event.clientX
+    sampleTime = event.timeStamp
+    pointerWindow?.addEventListener('blur', onWindowBlur)
+    if (pointerWindow?.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+      pointerWindow.addEventListener('pointermove', trackSpeed, true)
+    }
+  }
   pointerWindow?.addEventListener('pointerup', endDrag, true)
   pointerWindow?.addEventListener('pointercancel', cancelDrag, true)
   emit('drag-start', value.value)
@@ -96,7 +138,12 @@ onBeforeUnmount(stopTracking)
 </script>
 
 <template>
-  <div class="star-slider" :class="[$attrs.class, { 'star-slider--disabled': disabled }]" :style="$attrs.style">
+  <div
+    class="star-slider"
+    :class="[$attrs.class, { 'star-slider--disabled': disabled, 'star-slider--glass': glass, 'star-slider--continuous': continuous }]"
+    :data-dragging="dragging || undefined"
+    :style="[$attrs.style, glass && { '--star-slider-progress': percent / 100 }]"
+  >
     <div v-if="label || $slots.label || valueLabel !== undefined || showValue || $slots.value" class="star-slider__heading">
       <label v-if="label || $slots.label" class="star-slider__label" :for="inputId"><slot name="label">{{ label }}</slot></label>
       <span v-if="valueLabel !== undefined || showValue || $slots.value" class="star-slider__value">
@@ -121,6 +168,13 @@ onBeforeUnmount(stopTracking)
       @change="change"
       @pointerdown="startDrag"
     >
+    <span
+      v-if="glass && !disabled"
+      class="star-slider__thumb"
+      aria-hidden="true"
+      :data-held="held || undefined"
+      :style="{ '--star-slider-speed': speed }"
+    />
     <span v-if="hint" :id="`${inputId}-hint`" class="star-slider__hint">{{ hint }}</span>
   </div>
 </template>

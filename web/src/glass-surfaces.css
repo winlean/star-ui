@@ -1,0 +1,215 @@
+@media (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    @scope ([data-star-material="liquid-glass"]) to ([data-star-material]) {
+      /* Chrome samples the scene, not a second opaque scaffold or header. Keep every
+         sticky, scrolling and adaptive box in its original grid cell. */
+      .star-adaptive-scaffold, .star-scaffold, .star-sliding-panel, .star-top-bar { background-color: transparent; }
+      .star-sidebar, .star-bottom-nav,
+      :is(.star-scaffold__bottom-bar, .star-adaptive-scaffold__bottom-bar):not(:has(> :is(.star-bottom-nav, .star-surface))) {
+        background: var(--star-glass-glint) var(--star-glass-surface);
+        backdrop-filter: var(--star-glass-frost);
+        border-color: transparent;
+        box-shadow: var(--star-glass-edge);
+        color: var(--star-color-on-surface);
+      }
+      .star-top-bar__fixed, .star-top-bar__expanded {
+        background: color-mix(in srgb, var(--star-color-background) var(--star-glass-overlay-alpha), transparent);
+        backdrop-filter: var(--star-glass-overlay);
+      }
+      .star-top-bar__leading .star-icon-button:enabled { color: var(--star-glass-accent-text); }
+      .star-top-bar__back-icon:dir(rtl) { transform: scaleX(-1); }
+      .star-top-bar__expanded[aria-hidden=true] { visibility: hidden; }
+      .star-top-bar__large-title { opacity: calc(1 - var(--star-top-bar-progress)); }
+      .star-section-title--subtitle {
+        margin: 0;
+        padding-block: var(--star-space-lg) var(--star-space-sm);
+        color: var(--star-glass-muted);
+        font: inherit;
+        font-size: var(--star-text-caption-size);
+        line-height: 16px;
+      }
+      .star-divider { background: var(--star-divider-color, var(--star-glass-line)); }
+      .star-sidebar__divider,
+      .star-group--dividers > :not(.star-divider) + :not(.star-divider)::before {
+        background: var(--star-glass-line);
+      }
+
+      /* The shape directive paints raised surfaces below their contents, but clips
+         flat ones directly. Never put a filter on both the parent and its paint. */
+      .star-card, .star-surface--surface, .star-sliding-panel__panel {
+        --star-shape-background: var(--star-glass-surface);
+        color: var(--star-color-on-surface);
+      }
+      .star-surface--container {
+        --star-shape-background: color-mix(in srgb, var(--star-color-surface-container) calc(100% * var(--star-glass-surface-alpha)), transparent);
+      }
+      .star-surface--background {
+        --star-shape-background: color-mix(in srgb, var(--star-color-background) calc(100% * var(--star-glass-surface-alpha)), transparent);
+      }
+      .star-surface--primary { --star-shape-background: var(--star-glass-tint); }
+      .star-card, .star-surface--bordered:not(.star-surface--transparent) { --star-shape-border-color: var(--star-glass-line); }
+      .star-card--interactive:hover { --star-shape-border-color: var(--star-color-focus-ring); }
+      .star-card { --star-glass-depth: 0px; }
+      .star-surface--floating { --star-glass-depth: var(--star-elevation-floating); }
+      .star-card--interactive:hover, .star-surface--raised { --star-glass-depth: var(--star-elevation-raised); }
+      :is(.star-card, .star-surface:not(.star-surface--transparent), .star-sliding-panel__panel)[data-star-shape='paint'] {
+        filter: none;
+      }
+      :is(.star-card, .star-surface:not(.star-surface--transparent))[data-star-shape='paint'] {
+        border-radius: var(--star-radius-card) !important;
+      }
+      :is(.star-card, .star-surface--floating, .star-surface--raised):not(.star-surface--transparent)[data-star-shape='paint'] {
+        box-shadow: 0 var(--star-glass-depth) calc(var(--star-glass-depth) * 2) var(--star-glass-shade) !important;
+      }
+      :is(.star-card, .star-surface:not(.star-surface--transparent))[data-star-shape='paint']::before,
+      :is(.star-card, .star-surface:not(.star-surface--transparent)):not([data-star-shape='paint']),
+      .star-content-state, .star-stats, .star-image:is([data-star-image-state='loading'], [data-star-image-state='error']) {
+        backdrop-filter: var(--star-glass-frost);
+        background-image: var(--star-glass-glint);
+        box-shadow: var(--star-glass-edge);
+      }
+      :is(.star-card, .star-surface:not(.star-surface--transparent))[data-star-shape='paint']::before {
+        border-radius: inherit;
+      }
+      .star-content-state, .star-stats, .star-image:is([data-star-image-state='loading'], [data-star-image-state='error']) {
+        background-color: var(--star-glass-surface);
+      }
+      .star-content-state, .star-stats { border-radius: var(--star-radius-input); }
+      .star-content-state__description, .star-stats__label, .star-image__fallback { color: var(--star-glass-muted); }
+
+      /* One shared plate clips grouped settings. Use the same round edge for the
+         blur, the content and the outer shadow, instead of the smaller card mask. */
+      .star-group.star-surface--rounded {
+        clip-path: none;
+        border-radius: var(--star-radius-input) !important;
+        overflow: clip;
+      }
+      .star-group.star-surface--rounded::after {
+        border-radius: inherit;
+        padding: var(--star-size-border);
+        mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+        mask-composite: exclude;
+      }
+      .star-item { gap: var(--star-size-item-vertical-padding); text-align: start; }
+      .star-item__main { gap: var(--star-size-item-vertical-padding); min-block-size: var(--star-size-icon-default); }
+      .star-item__title { line-height: 18px; }
+      .star-item__subtitle { margin: 0; line-height: 16px; }
+      .star-item:not(.star-item--disabled) .star-item__arrow { color: var(--star-glass-muted); }
+      .star-item__arrow { font-size: 20px; font-weight: 400; }
+      .star-item__arrow:dir(rtl) { transform: scaleX(-1); }
+      .star-item:not(.star-group > *), .star-item__leading,
+      .star-slider-item:not(.star-group *) {
+        --star-shape-background: var(--star-glass-surface);
+        background-color: var(--star-shape-background);
+      }
+      .star-item:not(.star-group > *)[data-star-shape='paint']::before,
+      .star-item:not(.star-group > *, [data-star-shape='paint']), .star-item__leading,
+      .star-slider-item:not(.star-group *) {
+        background-image: var(--star-glass-glint);
+        backdrop-filter: var(--star-glass-frost);
+        box-shadow: var(--star-glass-edge);
+      }
+      .star-item:not(.star-group > *)[data-star-shape='paint']::before,
+      .star-slider-item:not(.star-group *) { border-radius: var(--star-radius-navigation-item); }
+      .star-item--disabled:not(.star-group > *), .star-item--disabled .star-item__leading,
+      .star-slider-item--disabled:not(.star-group *) {
+        --star-shape-background: var(--star-glass-disabled);
+      }
+      .star-item:is(.star-setting-item, .star-item--interactive):not(.star-item--disabled, .star-item--selected):hover {
+        --star-shape-background: color-mix(in srgb, var(--star-color-on-surface) 3%, transparent);
+      }
+      .star-item.star-item--selected:not(.star-item--disabled) {
+        --star-shape-background: var(--star-glass-accent);
+      }
+      .star-item--selected:not(.star-item--disabled) :is(.star-item__title, .star-item__subtitle) {
+        color: var(--star-glass-accent-text);
+      }
+      .star-item:not(.star-item--disabled, .star-item--selected) .star-item__subtitle { color: var(--star-glass-muted); }
+
+      /* Animate the paint itself, not the transparent hit target. Keep the inset
+         divider on the unused stroke layer so it stays still during a press. */
+      .star-group > .star-item[data-star-shape='paint']::before {
+        clip-path: none;
+        inset: 0;
+        height: auto;
+        border-radius: 0;
+        background: var(--star-shape-background);
+      }
+      .star-group--dividers > :not(.star-divider) + :not(.star-divider) { margin-block-start: var(--star-size-border); }
+      .star-group--dividers > :not(.star-divider) + .star-item[data-star-shape='paint']::after {
+        inset: calc(-1 * var(--star-size-border)) var(--star-space-lg) auto;
+        height: var(--star-size-border);
+        mask: none;
+        background: var(--star-glass-line);
+      }
+      .star-group > .star-item--selected[data-star-shape='paint']:not(.star-item--disabled)::before {
+        inset: var(--star-space-xs);
+        border-radius: var(--star-radius-pill);
+        background-image: var(--star-glass-glint);
+        backdrop-filter: var(--star-glass-cap);
+        box-shadow: var(--star-glass-edge);
+      }
+      .star-group > .star-item[data-star-shape='paint']:has(> .star-item__main:focus-visible)::before {
+        outline: calc(2 * var(--star-size-border)) solid var(--star-color-primary);
+        outline-offset: calc(-2 * var(--star-size-border));
+      }
+      .star-item:is(.star-setting-item, .star-item--interactive):not(.star-item--disabled, :has(> .star-item__trailing:active)):active::before {
+        background-image: linear-gradient(135deg, #ffffff59, color-mix(in srgb, var(--star-color-on-surface) 8.5%, transparent), #ffffff33);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .star-item:is(.star-setting-item, .star-item--interactive):not(.star-item--disabled)::before {
+          transition: background-color .18s, color .18s, box-shadow .18s, scale var(--star-glass-spring);
+        }
+        /* Keep the hit area and inset divider still when the contents compress. */
+        .star-item:is(.star-setting-item, .star-item--interactive) :is(.star-item__body, .star-item__icon, .star-item__arrow, .star-item__trailing) {
+          transition: scale var(--star-glass-spring);
+        }
+        .star-item:is(.star-setting-item, .star-item--interactive):not(.star-item--disabled, :has(> .star-item__trailing:active)):active
+          :is(.star-item__body, .star-item__icon, .star-item__arrow, .star-item__trailing) {
+          scale: .986 .965;
+          transition-duration: 88ms;
+        }
+        .star-item--interactive:not(.star-item--disabled) :is(.star-item__title, .star-item__subtitle) {
+          transition: color .18s;
+        }
+      }
+
+      /* Denser frost for reading text over other text. Native dialogs stay in the
+         top layer and sheets keep their drag transforms and asymmetric corners. */
+      .star-dialog {
+        filter: none;
+        box-shadow: 0 var(--star-space-md) var(--star-space-xxxl) var(--star-color-scrim);
+      }
+      .star-sliding-panel__panel[data-star-shape='paint'] {
+        border-radius: var(--star-radius-input) var(--star-radius-input) 0 0 !important;
+        box-shadow: 0 -2px var(--star-space-lg) var(--star-glass-shade) !important;
+      }
+      .star-dialog__surface { background-color: var(--star-glass-reading); }
+      .star-dialog__surface, .star-toast__message,
+      .star-sliding-panel__panel[data-star-shape='paint']::before,
+      .star-sliding-panel__panel:not([data-star-shape='paint']) {
+        backdrop-filter: var(--star-glass-overlay);
+        background-image: var(--star-glass-glint);
+        box-shadow: var(--star-glass-edge);
+      }
+      /* The native ::backdrop dims the scene before sampling. Undo it only inside
+         the dialog, then blur before the bounded SVG lens so sharp text can't leak at the rim. */
+      .star-dialog:modal:not(.star-bottom-sheet) > .star-dialog__surface {
+        background-color: var(--star-glass-surface);
+        backdrop-filter: brightness(calc(1 / (1 - var(--star-opacity-scrim))))
+          blur(12px) saturate(1.5) var(--star-glass-card-filter,);
+      }
+      .star-bottom-sheet__handle span, .star-sliding-panel__grip {
+        background: var(--star-glass-glint) var(--star-glass-muted);
+        box-shadow: inset 0 1px 1px var(--star-glass-shine);
+      }
+
+      /* Use the exact continuous-curvature stroke without painting over a focus ring. */
+      :is(.star-card, .star-surface:not(.star-surface--transparent), .star-dialog__surface, .star-toast__message,
+          .star-sliding-panel__panel)[data-star-shape]:not(:focus-visible)::after,
+      .star-item:not(.star-item--disabled, .star-group > *)[data-star-shape]:not(:focus-within)::after {
+        background-image: var(--star-glass-bevel);
+      }
+    }
+  }
+}

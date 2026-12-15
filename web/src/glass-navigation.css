@@ -1,0 +1,167 @@
+@media (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    @scope ([data-star-material="liquid-glass"]) to ([data-star-material]) {
+      /* Match the panel insets, tap targets and compact rail of StarAdaptiveScaffold. */
+      .star-sidebar, .star-bottom-nav {
+        border: 0;
+        border-radius: var(--star-radius-navigation-rail-item);
+      }
+      .star-sidebar__divider { display: none; }
+      .star-adaptive-scaffold__navigation > .star-sidebar:not(.star-sidebar--rail) {
+        margin: var(--star-space-sm);
+        width: calc(100% - 2 * var(--star-space-sm));
+        height: calc(100% - 2 * var(--star-space-sm));
+      }
+      .star-sidebar--rail {
+        --star-selection-radius: var(--star-radius-navigation-rail-item);
+      }
+      .star-sidebar--rail > .star-sidebar__section {
+        align-items: center;
+        width: 100%;
+      }
+      .star-sidebar__label { color: var(--star-glass-muted); }
+      .star-sidebar__section > .star-nav-item { flex-shrink: 0; }
+      .star-nav-item:not(.star-nav-item--rail, .star-nav-item--bottom) {
+        text-align: start;
+        padding-block: var(--star-space-xs);
+      }
+      .star-nav-item:not(.star-nav-item--rail, .star-nav-item--bottom) > span:last-child {
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      :is(.star-nav-item--rail, .star-nav-item--bottom) > span:last-child {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .star-adaptive-scaffold__navigation > .star-bottom-nav,
+      .star-adaptive-scaffold__navigation .star-nav-item--bottom { padding-block: var(--star-space-xs); }
+      .star-bottom-nav { align-items: center; }
+      .star-bottom-nav > .star-nav-item--bottom {
+        min-height: calc(var(--star-size-bottom-navigation-height) - 2 * var(--star-space-xs) - var(--star-size-border));
+        line-height: normal;
+      }
+
+      /* AppTabRow is compact and has one shared face, not a row of separate buttons. */
+      .star-tabs:not(.star-tabs--segmented) > .star-tabs__list {
+        box-sizing: border-box;
+        inline-size: fit-content;
+        max-inline-size: calc(100% - 2 * var(--star-space-lg));
+        margin: var(--star-size-item-vertical-padding) var(--star-space-lg);
+        gap: 0;
+        border-radius: var(--star-radius-pill);
+        scrollbar-width: none;
+        background: var(--star-glass-glint) var(--star-glass-surface);
+        box-shadow: var(--star-glass-edge);
+        backdrop-filter: var(--star-glass-frost);
+      }
+      .star-tabs__tab--pill {
+        padding-block: 0;
+        font-weight: var(--star-text-caption-weight);
+      }
+      .star-tabs__label { display: inline-block; }
+      .star-tabs--segmented .star-tabs__list:not(:has(> .star-tabs__tab:enabled)) {
+        background: var(--star-glass-glint) var(--star-glass-disabled);
+        box-shadow: var(--star-glass-inset);
+        backdrop-filter: var(--star-glass-frost);
+      }
+      .star-tabs--segmented .star-tabs__tab { line-height: normal; }
+      .star-tabs--segmented .star-tabs__tab:disabled[aria-selected=true] {
+        background: var(--star-glass-glint) var(--star-glass-surface);
+      }
+
+      /* One absolute lens behind the labels, also when the parent scrolls or is RTL. */
+      .star-sidebar__section, .star-bottom-nav, .star-tabs:not(.star-tabs--segmented) > .star-tabs__list {
+        position: relative;
+        isolation: isolate;
+      }
+      [data-star-selection]::before {
+        content: '';
+        position: absolute;
+        pointer-events: none;
+        z-index: -1;
+        inset-inline-start: var(--star-selection-start, 0px);
+        top: var(--star-selection-top, 0px);
+        width: var(--star-selection-width, 0px);
+        height: var(--star-selection-height, 0px);
+      }
+      .star-nav-item, .star-tabs__tab--pill {
+        position: relative;
+        isolation: isolate;
+        clip-path: none;
+        border-radius: var(--star-selection-radius, var(--star-radius-pill)) !important;
+        transition: none;
+      }
+      .star-nav-item:not(:disabled, [aria-disabled=true]),
+      .star-tabs__list > .star-tabs__tab--pill:enabled[aria-selected] {
+        background: transparent;
+        color: var(--star-glass-muted);
+      }
+      .star-nav-item:is(:disabled, [aria-disabled=true]), .star-tabs__tab--pill:disabled[aria-selected] {
+        color: var(--star-color-on-surface-disabled);
+        background: transparent;
+      }
+      .star-nav-item--selected:not(:disabled, [aria-disabled=true]),
+      .star-tabs__list > .star-tabs__tab--pill:enabled[aria-selected=true] {
+        color: var(--star-glass-accent-text);
+        font-weight: var(--star-text-body-weight);
+      }
+      /* Until hydration measures the anchor, draw the same lens on the selected element. */
+      [data-star-selection]::before,
+      .star-nav-item--selected:not(:disabled, [aria-disabled=true], [data-star-selection] > *),
+      .star-tabs__list:not([data-star-selection]) > .star-tabs__tab--pill:enabled[aria-selected=true] {
+        border-radius: var(--star-selection-radius, var(--star-radius-pill));
+        background: var(--star-glass-glint) var(--star-glass-accent);
+        backdrop-filter: var(--star-glass-cap);
+        box-shadow: inset 0 0 0 1px var(--star-glass-rim), 0 1px 3px var(--star-glass-shade);
+      }
+
+      /* Feedback stays inside the hit target. It never moves the measured anchor. */
+      :is(.star-nav-item, .star-tabs__tab--pill):not(:disabled, [aria-disabled=true])::before {
+        content: '';
+        position: absolute;
+        pointer-events: none;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: linear-gradient(135deg, #ffffff59, color-mix(in srgb, var(--star-color-on-surface) 8.5%, transparent), #ffffff33);
+        opacity: 0;
+      }
+      @media (hover: hover) {
+        :is(.star-nav-item, .star-tabs__tab--pill):hover::before { opacity: .32; }
+      }
+      :is(.star-nav-item, .star-tabs__tab--pill):focus-visible {
+        outline: 2px solid var(--star-color-focus-ring) !important;
+        outline-offset: -2px;
+      }
+      .star-nav-item[data-star-shape]::after { content: none; }
+      :is(.star-nav-item, .star-tabs__tab--pill):focus-visible::before { opacity: .55; }
+      :is(.star-nav-item, .star-tabs__tab--pill):active::before {
+        opacity: 1;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        [data-star-selection]::before {
+          /* Sample the Compose spring (dampingRatio=.78, stiffness=390). */
+          transition-property: inset-inline-start, top, width, height;
+          transition-duration: .32s;
+          transition-timing-function: cubic-bezier(.24, .81, .34, 1.08);
+          transition-timing-function: linear(0, .063, .205, .373, .536, .677, .791, .876, .936, .976, 1, 1.014, 1.019, 1.02, 1.018, 1.015, 1);
+        }
+        .star-nav-item:not(:disabled, [aria-disabled=true]) { transition: color .19s cubic-bezier(.4, 0, .2, 1); }
+        .star-tabs__tab--pill:enabled { transition: color .18s cubic-bezier(.4, 0, .2, 1); }
+        :is(.star-nav-item, .star-tabs__tab--pill)::before {
+          transition: opacity .18s cubic-bezier(.4, 0, .2, 1);
+        }
+        :is(.star-nav-item, .star-tabs__tab--pill):active::before { transition-duration: 75ms; }
+        .star-nav-item > *, .star-tabs__label { transition: scale .32s cubic-bezier(.22, 1.3, .36, 1); }
+        .star-nav-item:not(:disabled, [aria-disabled=true]):active > *, .star-tabs__tab:enabled:active > .star-tabs__label {
+          scale: .965;
+          transition-duration: 88ms;
+          transition-timing-function: cubic-bezier(.4, 0, .2, 1);
+        }
+      }
+    }
+  }
+}

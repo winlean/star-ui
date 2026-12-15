@@ -1,8 +1,8 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.util.Base64
 
 plugins {
+    `maven-publish`
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
@@ -37,9 +37,11 @@ kotlin {
         browser()
     }
 
+    applyDefaultHierarchyTemplate()
     sourceSets {
         commonMain.dependencies {
             api(project(":tokens"))
+            api("io.github.kyant0:shapes:1.2.1")
             api(compose.runtime)
             api(compose.foundation)
             api(compose.animation)
@@ -47,6 +49,14 @@ kotlin {
             api(compose.components.resources)
             implementation(libs.kotlinx.coroutines.core)
         }
+        // 此模块也由其他版本目录的宿主直接构建。 / Hosts with separate version catalogs also build this module directly.
+        val backdropMain = create("backdropMain") {
+            dependsOn(commonMain.get())
+            dependencies { implementation("io.github.kyant0:backdrop:2.0.1") }
+        }
+        androidMain { dependsOn(backdropMain) }
+        jvmMain { dependsOn(backdropMain) }
+        wasmJsMain { dependsOn(backdropMain) }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
@@ -64,42 +74,4 @@ compose.resources {
     publicResClass = true
     packageOfResClass = "com.zxhhyj.ui.resources"
     generateResClass = auto
-}
-
-val wasmStartupFontSource = layout.projectDirectory.file("src/commonMain/composeResources/font/harmonyos_sans_sc_variable.ttf")
-val wasmStartupFontScript = layout.buildDirectory.file("generated/wasm-startup-font/star-ui-font-startup.js")
-
-tasks.register("generateWasmStartupFont") {
-    inputs.file(wasmStartupFontSource).withPathSensitivity(PathSensitivity.NONE)
-    outputs.file(wasmStartupFontScript)
-
-    doLast {
-        val font = wasmStartupFontSource.asFile
-        val script = wasmStartupFontScript.get().asFile
-        script.parentFile.mkdirs()
-        script.bufferedWriter(Charsets.UTF_8).use { output ->
-            output.appendLine(";globalThis.__starUiStartupFont = (() => {")
-            output.appendLine("    const chunks = [")
-            font.inputStream().use { input ->
-                // Bounded base64 chunks avoid a single 27 MB string crossing the Wasm boundary.
-                while (true) {
-                    val chunk = input.readNBytes(48 * 1024)
-                    if (chunk.isEmpty()) break
-                    output.appendLine("        \"${Base64.getEncoder().encodeToString(chunk)}\",")
-                }
-            }
-            output.appendLine("    ];")
-            output.appendLine("    return () => {")
-            output.appendLine("        const bytes = new Uint8Array(${font.length()});")
-            output.appendLine("        let offset = 0;")
-            output.appendLine("        for (const chunk of chunks) {")
-            output.appendLine("            const decoded = atob(chunk);")
-            output.appendLine("            for (let i = 0; i < decoded.length; i++) bytes[offset++] = decoded.charCodeAt(i);")
-            output.appendLine("        }")
-            output.appendLine("        if (offset !== bytes.length) throw new Error('Invalid Star UI startup font size');")
-            output.appendLine("        return bytes;")
-            output.appendLine("    };")
-            output.appendLine("})();")
-        }
-    }
 }

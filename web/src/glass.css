@@ -1,0 +1,188 @@
+@import './glass-controls.css';
+@import './glass-surfaces.css';
+@import './glass-fields.css';
+@import './glass-navigation.css';
+
+.star-drop-layer { position: absolute; z-index: -1; pointer-events: none; transform-origin: 0 0; max-width: none; }
+.star-tabs__lens { display: none; }
+
+/* 每个主题独立解析局部色板；经典子主题截断外层效果。 / Resolve local colors per theme and stop at nested themes. */
+@media (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    @scope ([data-star-material="liquid-glass"]) to ([data-star-material]) {
+      :scope {
+        /* Match Surface.kt, glassLabel and GlassField.kt in the resolved local palette, not the OS mode. */
+        --star-glass-panel-alpha: 52%;
+        --star-glass-field-alpha: 48%;
+        --star-glass-overlay-alpha: 80%;
+        --star-glass-ink-weight: 76%;
+        --star-glass-reflection: 1;
+        --star-glass-surface: color-mix(in srgb, var(--star-color-surface) var(--star-glass-panel-alpha), transparent);
+        --star-glass-reading: color-mix(in srgb, var(--star-color-surface) var(--star-glass-overlay-alpha), transparent);
+        --star-glass-tint: color-mix(in srgb, var(--star-color-primary) calc(100% * var(--star-glass-tint-alpha)), transparent);
+        --star-glass-rim: color-mix(in srgb, var(--star-palette-white) calc(100% * var(--star-glass-rim-alpha) * var(--star-glass-reflection)), transparent);
+        --star-glass-shine: color-mix(in srgb, var(--star-palette-white) calc(100% * var(--star-glass-shine-alpha) * var(--star-glass-reflection)), transparent);
+        --star-glass-shade: color-mix(in srgb, var(--star-palette-black) calc(100% * var(--star-glass-shade-alpha)), transparent);
+        --star-glass-muted: color-mix(in oklab, var(--star-color-on-surface-variant) var(--star-glass-ink-weight), var(--star-color-on-surface));
+        --star-glass-accent: var(--star-color-selected-container);
+        --star-glass-accent-text: color-mix(in oklab, var(--star-color-primary) var(--star-glass-ink-weight), var(--star-color-on-surface));
+        --star-glass-disabled: color-mix(in srgb, var(--star-color-disabled-container) 55%, transparent);
+        --star-glass-line: color-mix(in srgb, var(--star-color-on-surface) 9%, transparent);
+        --star-glass-inset: inset 0 1px 1px var(--star-glass-rim), inset 0 0 0 1px var(--star-glass-line);
+        --star-glass-spring: .28s cubic-bezier(.22, 1.38, .36, 1);
+        --star-glass-glint: linear-gradient(to bottom right, color-mix(in srgb, var(--star-glass-shine) 38%, transparent), transparent 22%, color-mix(in srgb, var(--star-glass-shade) 35%, transparent) 84%, var(--star-glass-shine));
+        --star-glass-bevel: linear-gradient(to bottom right, var(--star-glass-rim), var(--star-glass-shine) 32%, var(--star-glass-shade) 62%, var(--star-glass-rim));
+        --star-glass-edge: inset 0 var(--star-size-border) var(--star-size-border) var(--star-glass-rim),
+          inset 1px 0 1px var(--star-glass-shine), inset -1px -1px 2px var(--star-glass-shine),
+          inset 0 -1px 1px var(--star-glass-shade);
+        --star-glass-blur: blur(.5px) saturate(1.18);
+        /* A parsed url() is not proof of SVG backdrop rendering. The provider supplies
+           URLs only on the refractive path, otherwise keep the same blur and saturation. */
+        --star-glass-filter: var(--star-glass-lens, blur(.5px)) saturate(1.18);
+        --star-glass-frost: var(--star-glass-card-filter,) blur(3px) saturate(1.5);
+        --star-glass-overlay: var(--star-glass-card-filter,) blur(10px) saturate(1.5);
+        --star-glass-cap: var(--star-glass-thumb-filter,) blur(1.5px) saturate(1.25);
+        --star-glass-clear: inset 0 1px 1px var(--star-glass-rim), inset 1px 0 2px var(--star-glass-shine),
+          inset -1px -1px 1px var(--star-glass-rim), inset 0 -2px 5px #10162d1f,
+          inset 0 0 1px 1px #00000012, 0 1px 3px #10162d1a, 0 5px 15px #10162d14;
+      }
+      :scope[data-star-dark] {
+        --star-glass-panel-alpha: 60%;
+        --star-glass-field-alpha: 64%;
+        --star-glass-overlay-alpha: 84%;
+        --star-glass-ink-weight: 64%;
+        --star-glass-reflection: .56;
+      }
+
+      .star-button:not(.star-button--sm, .star-button--lg) {
+        min-inline-size: min(var(--star-size-button-min-width), 100%);
+        padding-inline: calc(var(--star-space-lg) - var(--star-size-border));
+        font-size: var(--star-text-body-size);
+      }
+      .star-button--primary:not(:disabled, [aria-disabled=true]) {
+        background-color: var(--star-glass-tint);
+        color: var(--star-color-on-primary);
+      }
+      .star-button--danger:not(:disabled, [aria-disabled=true]) {
+        background-color: color-mix(in srgb, var(--star-color-error) calc(100% * var(--star-glass-tint-alpha)), transparent);
+      }
+      /* 圆弧的端部使用原生胶囊轮廓，避免连续曲率裁剪将外阴影切掉。 */
+      .star-button:not(.star-button--text),
+      .star-tabs__list--lens:has(> .star-tabs__tab:enabled), .star-tabs__list--lens > .star-tabs__tab:enabled {
+        clip-path: none;
+        border-radius: var(--star-radius-pill) !important;
+      }
+      .star-button:not(.star-button--text, :disabled, [aria-disabled=true]) {
+        backdrop-filter: var(--star-glass-filter);
+        box-shadow: var(--star-glass-clear);
+        touch-action: pan-y pinch-zoom;
+        -webkit-user-select: none;
+        user-select: none;
+        background-image: linear-gradient(165deg, #ffffff26, transparent 32%, transparent 74%, #ffffff12);
+        border-color: transparent;
+      }
+      .star-button--quiet:not(:disabled, [aria-disabled=true]) {
+        background-color: color-mix(in srgb, var(--star-color-surface) calc(var(--star-glass-button-tint, .6) * 100%), transparent);
+      }
+      .star-button--quiet { --star-drop-ink: var(--star-color-surface); --star-drop-alpha: var(--star-glass-button-tint, .6); }
+      .star-button--primary { --star-drop-ink: var(--star-color-primary); --star-drop-alpha: var(--star-glass-tint-alpha); }
+      .star-button--danger { --star-drop-ink: var(--star-color-error); --star-drop-alpha: var(--star-glass-tint-alpha); }
+      .star-button--tonal { --star-drop-ink: var(--star-color-primary-container); }
+      .star-icon-button:enabled {
+        --star-drop-ink: var(--star-color-surface);
+        --star-drop-alpha: .44;
+        -webkit-user-select: none;
+        user-select: none;
+        touch-action: pan-y pinch-zoom;
+      }
+      :is(.star-button, .star-icon-button)[data-star-drop] {
+        position: relative;
+        z-index: 1;
+        overflow: visible;
+        background: transparent !important;
+        backdrop-filter: none !important;
+        box-shadow: none !important;
+      }
+      :is(.star-button, .star-icon-button)[data-star-drop]:has(.star-drop-layer) { z-index: 0; }
+      .star-button:not(.star-button--text)::after,
+      .star-tabs__list--lens:has(> .star-tabs__tab:enabled)::after, .star-tabs__list--lens > .star-tabs__tab:enabled::after { content: none; }
+      :is(.star-button, .star-tabs__list--lens > .star-tabs__tab):focus-visible {
+        outline: 2px solid var(--star-color-focus-ring) !important;
+        outline-offset: -2px;
+      }
+      .star-tabs--segmented > .star-tabs__list--lens:has(> .star-tabs__tab:enabled) {
+        --star-tabs-draggable: 1;
+        position: relative;
+        isolation: isolate;
+        overflow: visible;
+        touch-action: pan-y pinch-zoom;
+        -webkit-user-select: none;
+        user-select: none;
+        background: transparent;
+      }
+      /* Sample the track behind the travelling lens, not its labels. */
+      .star-tabs__list--lens:has(> .star-tabs__tab:enabled)::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        background: var(--star-glass-glint) color-mix(in srgb, var(--star-color-on-surface) 9%, var(--star-glass-surface) 65%);
+        box-shadow: var(--star-glass-recess);
+        backdrop-filter: var(--star-glass-frost);
+      }
+      .star-tabs--segmented > .star-tabs__list--lens > .star-tabs__tab:enabled:is([aria-selected], :hover) {
+        position: relative;
+        z-index: 1;
+        background: transparent;
+        color: var(--star-color-on-surface);
+      }
+      :where(.star-tabs__tab:enabled) ~ .star-tabs__lens {
+        --cell: calc((100% - 2 * var(--star-space-xs)) / var(--star-tab-count, 1));
+        display: block;
+        position: absolute;
+        pointer-events: none;
+        inset-block: var(--star-space-xs);
+        inset-inline-start: calc(var(--star-space-xs) + var(--cell) * var(--star-tab-index, 0));
+        inline-size: var(--cell);
+        border-radius: var(--star-radius-pill);
+        background: var(--star-glass-glint) var(--star-glass-reading);
+        box-shadow: var(--star-glass-edge), 0 1px 3px #0002;
+        backdrop-filter: var(--star-glass-cap);
+      }
+      .star-tabs__list--lens.star-tabs__list--drag > .star-tabs__lens,
+      .star-tabs__lens[data-star-moving] {
+        z-index: 2;
+        background-color: #ffffff14;
+        box-shadow: var(--star-glass-clear);
+        backdrop-filter: var(--star-glass-thumb-filter, blur(.4px)) saturate(1.2);
+        @media (prefers-reduced-motion: no-preference) { scale: 1.07; }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        :is(.star-button:not(.star-button--text), .star-icon-button, .star-chip--selectable):not(:disabled, [aria-disabled=true]) {
+          transition: scale .35s cubic-bezier(.2, 1.6, .4, 1), translate .4s cubic-bezier(.2, 1.7, .4, 1), background-color .12s;
+        }
+        @media (hover: hover) {
+          :is(.star-button:not(.star-button--text), .star-icon-button, .star-chip--selectable):not(:disabled, [aria-disabled=true]):hover {
+            scale: 1.028;
+          }
+        }
+        :is(.star-button:not(.star-button--text), .star-icon-button, .star-chip--selectable):not(:disabled, [aria-disabled=true]):active {
+          scale: 1.065;
+        }
+        :is(.star-button, .star-icon-button)[data-star-held]:not(.star-button--text, :disabled, [aria-disabled=true]) {
+          translate: var(--star-pull, 0 0);
+          scale: var(--star-stretch, 1.065);
+          background-image: radial-gradient(circle at var(--star-light-at, center), #ffffff75, transparent 65px);
+          transition: scale .15s ease-out, translate .1s ease-out;
+        }
+        .star-tabs__lens {
+          transition: inset-inline-start .27s cubic-bezier(.4,0,.2,1), scale .125s cubic-bezier(.4,0,.2,1), background-color .125s;
+        }
+        .star-tabs__list--drag > .star-tabs__lens { transition-property: scale; }
+      }
+    }
+  }
+}

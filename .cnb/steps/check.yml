@@ -1,0 +1,13 @@
+.step-check:
+  name: Run tokens and compose tests
+  script: |
+    bash <<'BASH_STEP'
+    set -euo pipefail
+    gradle=${CI_GRADLE:?Gradle preparation stage is required}
+    gradle_args=(--no-daemon --no-parallel --console=plain
+        --max-workers="${GRADLE_MAX_WORKERS:?}"
+        -Dorg.gradle.jvmargs="${GRADLE_JVMARGS:?}"
+        -Dkotlin.daemon.jvmargs="${KOTLIN_DAEMON_JVMARGS:?}")
+    "$gradle" "${gradle_args[@]}" :tokens:jvmTest :compose:jvmTest :compose:testAndroidHostTest
+    BASH_STEP
+  timeout: 60m

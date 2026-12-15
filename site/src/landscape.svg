@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 370" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#6264bb"/><stop offset=".32" stop-color="#f99794"/>
+      <stop offset=".55" stop-color="#ffc481"/><stop offset="1" stop-color="#e98092"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ffda81"/><stop offset="1" stop-color="#ff997d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fffce1"/><stop offset="1" stop-color="#ffcf7f"/>
+    </linearGradient>
+    <linearGradient id="hills" x2=".9" y2=".5">
+      <stop stop-color="#3b3579"/><stop offset=".45" stop-color="#ab547f"/><stop offset="1" stop-color="#493b8d"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#fcc1a6"/><stop offset=".45" stop-color="#dd789e"/><stop offset="1" stop-color="#6250a0"/>
+    </linearGradient>
+    <pattern id="ripples" width="160" height="25" patternUnits="userSpaceOnUse">
+      <path d="M0 3h48m55 0h27M35 8h47m37 5h41M12 18h88m30 4h18" stroke="#ffd9bc" stroke-opacity=".4"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1080v370H0z"/>
+  <ellipse cx="324" cy="153" rx="400" ry="225" fill="url(#glow)"/>
+  <circle cx="324" cy="137" r="75" fill="url(#sun)"/>
+  <path fill="#db6e84" d="M0 176 160 131l118 64 74-13 155-50 52 17 151-68 152 31 122-53 96 18v180H0Z"/>
+  <path fill="#a6598c" d="M0 73 88 98l190 110 93-3 122-35 71 7 131-42 87 11 204-54 94 6v171H0Z"/>
+  <path fill="url(#hills)" d="m0 104 96 43 57 9 80 40 117 31 102-9 140-38 120 27 75-35 151-30 142-90v216H0Z"/>
+  <path fill="url(#water)" d="M0 233h1080v137H0z"/>
+  <path fill="url(#ripples)" d="M0 233h1080v137H0z"/>
+  <path stroke="#ffdb9f" stroke-width="3" d="M253 235h133m-107 6h96m-118 6h83m-53 5h92m-62 6h27m-86 6h90m-49 7h74m-105 8h77m-45 13h40m-23 12h64m-75 15h26"/>
+  <path fill="#3a3077" d="m0 146 103 49 56 10 98 31H0Zm1080-20-163 41-76 38-183 35-89 17h511Z"/>
+  <path fill="#251e53" d="m0 262 87 20 87 41 216 47H0Zm1080-54-127 36-90 57-266 69h483Z"/>
+  <path fill="#141638" d="m0 313 207 57H0Zm1080-36L855 370h225Z"/>
+</svg>

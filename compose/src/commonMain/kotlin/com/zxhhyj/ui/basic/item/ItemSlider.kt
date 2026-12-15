@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import com.zxhhyj.ui.theme.StarTheme
 import com.zxhhyj.ui.basic.AppSlider
+import com.zxhhyj.ui.basic.secondaryContentColor
 
 @Composable
 fun ItemSlider(
@@ -37,7 +38,7 @@ fun ItemSlider(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             CompositionLocalProvider(
                 LocalTextStyle provides StarTheme.typography.caption,
-                LocalContentColor provides StarTheme.colors.onSurfaceVariant
+                LocalContentColor provides secondaryContentColor(enabled)
             ) {
                 text()
                 subText()

@@ -1,0 +1,225 @@
+/* 主题、透明度或浏览器能力回退时，只保留原生滑块。 / Keep the native range visible in all fallbacks. */
+.star-slider__thumb { display: none; }
+
+/* Animate one display fraction for the painted fill AND lens. The native range always has the real value. */
+@property --star-slider-progress {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@media (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    @scope ([data-star-material="liquid-glass"]) to ([data-star-material]) {
+      :scope {
+        --star-glass-rail: color-mix(in srgb, var(--star-color-on-surface-disabled) calc(100% * var(--star-glass-surface-alpha)), transparent);
+        --star-glass-groove: linear-gradient(#0002, #fff2 20%, transparent 46%, #0001 74%, #fff4);
+        --star-glass-recess: inset 0 1px 2px var(--star-glass-line), inset 0 -1px 1px var(--star-glass-rim),
+          inset 0 0 0 1px var(--star-glass-shade), 0 1px 1px var(--star-glass-shine);
+      }
+
+      /* 与原生轨道共用网格行，避免把镜片裁在 input 内。 / Share the range's grid cell, outside its clipping box. */
+      .star-slider--glass {
+        --star-pill-height: var(--star-size-icon-small);
+        --star-pill-width: calc(var(--star-pill-height) * 1.55);
+        --star-slider-offset: calc((100% - var(--star-pill-width)) * var(--star-slider-progress, 0));
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .star-slider--glass.star-slider--continuous {
+        --star-pill-height: var(--star-size-icon);
+        --star-thumb-core: var(--star-color-primary);
+        --star-glass-rail: color-mix(in srgb, var(--star-color-outline) calc(100% * var(--star-glass-surface-alpha)), transparent);
+      }
+      .star-slider--glass :is(.star-slider__input, .star-slider__thumb) { grid-area: 1 / 1; }
+      .star-slider--glass .star-slider__heading ~ :is(.star-slider__input, .star-slider__thumb) { grid-row: 2; }
+      .star-slider--glass .star-slider__input {
+        --star-slider-active: var(--star-glass-tint);
+        --star-slider-inactive: var(--star-glass-rail);
+        --star-size-progress-stroke: calc(var(--star-pill-height) * .57);
+        --star-size-icon: var(--star-pill-height);
+      }
+      .star-slider--glass .star-slider__input:disabled {
+        --star-slider-active: var(--star-glass-rail);
+        --star-slider-inactive: var(--star-glass-rail);
+      }
+      /* 填充终点随滑块中心行走，而不是相对轨道全宽。 / Align the fill to the native thumb's center, not the track extent. */
+      .star-slider--glass .star-slider__input::-webkit-slider-runnable-track {
+        --star-slider-fraction: calc(var(--star-slider-offset) + var(--star-pill-width) / 2);
+        box-shadow: var(--star-glass-recess);
+        backdrop-filter: var(--star-glass-blur);
+      }
+      .star-slider--glass .star-slider__input::-moz-range-track {
+        --star-slider-fraction: calc(var(--star-slider-offset) + var(--star-pill-width) / 2);
+        box-shadow: var(--star-glass-recess);
+        backdrop-filter: var(--star-glass-blur);
+      }
+      /* A disabled slider keeps its native thumb, at the same size and position. */
+      .star-slider--glass .star-slider__input::-webkit-slider-thumb {
+        width: var(--star-pill-width);
+        background: var(--star-glass-glint) var(--star-glass-surface);
+        box-shadow: var(--star-glass-inset);
+      }
+      .star-slider--glass .star-slider__input::-moz-range-thumb {
+        inline-size: var(--star-pill-width);
+        background: var(--star-glass-glint) var(--star-glass-surface);
+        box-shadow: var(--star-glass-inset);
+      }
+      .star-slider--glass .star-slider__input:enabled::-webkit-slider-thumb { opacity: 0; }
+      .star-slider--glass .star-slider__input:enabled::-moz-range-thumb { opacity: 0; }
+      .star-slider__input:enabled + .star-slider__thumb {
+        display: block;
+        position: relative;
+        place-self: center left;
+        left: var(--star-slider-offset);
+        --star-lens-scale: 1.82 1.55;
+      }
+      .star-slider__input:enabled:dir(rtl) + .star-slider__thumb {
+        left: calc(100% - var(--star-pill-width) - var(--star-slider-offset));
+      }
+
+      .star-switch {
+        --star-switch-progress: 0;
+        --star-switch-on: color-mix(in srgb, var(--star-glass-tint) 89%, transparent);
+        --star-switch-off: color-mix(in srgb, var(--star-color-on-surface) 17%, transparent);
+      }
+      .star-switch[aria-checked=true] { --star-switch-progress: 1; }
+      .star-switch--compact {
+        min-inline-size: var(--star-size-icon-button);
+        min-block-size: var(--star-size-icon-button);
+        justify-content: center;
+        --star-switch-on: color-mix(in srgb, var(--star-glass-tint) 68%, transparent);
+        --star-switch-off: color-mix(in srgb, var(--star-color-on-surface) 33%, transparent);
+      }
+      .star-switch:disabled {
+        --star-switch-off: color-mix(in srgb, var(--star-color-on-surface-disabled) 25%, transparent);
+        --star-switch-on: color-mix(in srgb, var(--star-color-primary) 32%, var(--star-switch-off));
+        --star-thumb-core: color-mix(in srgb, var(--star-palette-white) 62%, transparent);
+      }
+      .star-switch:enabled .star-switch__track {
+        --star-switch-draggable: 1;
+        touch-action: pan-y pinch-zoom;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      .star-switch[aria-checked] .star-switch__track {
+        --star-pill-width: var(--star-pill-height);
+        --star-pill-height: calc(var(--star-size-switch-height) * .84);
+        --star-lens-scale: 1.79 1.55;
+        --star-knob-inset: calc((var(--star-size-switch-height) - var(--star-pill-height)) / 2);
+        opacity: 1;
+        transition: none;
+      }
+      .star-switch--compact[aria-checked] .star-switch__track {
+        width: 34px;
+        height: var(--star-size-icon);
+        --star-pill-height: var(--star-size-icon);
+        --star-knob-inset: 0px;
+      }
+      .star-switch--compact .star-switch__track::before { inset-block: 3px; }
+      .star-switch[aria-checked] .star-switch__track,
+      .star-switch:enabled[aria-checked]:hover .star-switch__track {
+        background: transparent;
+        box-shadow: none;
+      }
+      /* A sibling backdrop keeps the expanded thumb free to sample beyond the rail. */
+      .star-switch__track::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: var(--star-glass-groove) color-mix(in srgb, var(--star-switch-on) calc(var(--star-switch-progress) * 100%), var(--star-switch-off));
+        box-shadow: var(--star-glass-recess);
+        backdrop-filter: var(--star-glass-cap);
+      }
+      .star-switch[aria-checked] .star-switch__thumb {
+        top: var(--star-knob-inset);
+        left: auto;
+        inset-inline-start: calc(var(--star-knob-inset) + (100% - var(--star-pill-width) - 2 * var(--star-knob-inset)) * var(--star-switch-progress));
+        transform: none;
+      }
+
+      /* 静止时保留乳白色玻璃，按下时同一层展开成透明镜片。 */
+      .star-slider__thumb, .star-switch[aria-checked] .star-switch__thumb {
+        pointer-events: none;
+        width: var(--star-pill-width);
+        height: var(--star-pill-height);
+        border-radius: var(--star-radius-pill);
+        background: var(--star-glass-glint) color-mix(in srgb, var(--star-thumb-core, white) 12%, transparent);
+        backdrop-filter: var(--star-glass-cap);
+        box-shadow: inset 1px 1px 1px #fffa, inset -1px -1px 1px #fffb, inset 0 0 3px #0002, 0 1px 4px #0003;
+        transition: none;
+      }
+      .star-slider__thumb::before, .star-switch__thumb::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        --core: var(--star-thumb-core, white);
+        background: radial-gradient(ellipse closest-side, var(--core) 42%, color-mix(in srgb, var(--core) 76%, transparent) 72%, transparent);
+      }
+      .star-slider--glass .star-slider__input:enabled:focus-visible { outline: none; }
+      .star-slider__input:focus + .star-slider__thumb:not([data-held]),
+      .star-switch:focus-visible .star-switch__thumb { outline: 1px solid var(--star-color-primary); outline-offset: -1px; }
+      .star-slider__thumb[data-held]::before,
+      .star-switch:enabled:is(:active, [data-dragging], [data-crossing]) .star-switch__thumb::before { opacity: 0; }
+      .star-slider__thumb[data-held],
+      .star-switch:enabled:is(:active, [data-dragging], [data-crossing]) .star-switch__thumb {
+        backdrop-filter: var(--star-glass-thumb-filter, blur(.4px)) saturate(1.3);
+        background-color: #ffffff0a;
+        background-image: linear-gradient(155deg, #fffa, transparent 29%, transparent 72%, #fff6);
+        box-shadow: inset 1px 1px 1px #fffe, inset -1px -1px 1px #fffb,
+          inset 0 0 3px #0003, 0 0 0 .5px #0002, 0 3px 7px #0002;
+        @media (prefers-reduced-motion: no-preference) { scale: var(--star-lens-scale); }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .star-slider--glass:not([data-dragging], .star-slider--disabled) {
+          transition: --star-slider-progress .28s cubic-bezier(.18, .78, .3, 1.02);
+        }
+        .star-slider__thumb, .star-switch:enabled .star-switch__thumb {
+          --star-lens-spring: .32s cubic-bezier(.22, 1.48, .36, 1);
+          transition: scale var(--star-lens-spring), background-color .13s, box-shadow .15s, var(--star-lens-travel, transform .1s ease-out);
+        }
+        .star-slider__thumb::before, .star-switch:enabled .star-switch__thumb::before { transition: opacity .14s; }
+        .star-slider__thumb[data-held] {
+          transform: scale(calc(1 + var(--star-slider-speed, 0) * .14), calc(1 - var(--star-slider-speed, 0) * .07));
+        }
+        .star-switch:enabled:not([data-dragging]) .star-switch__track::before { transition: background-color .18s; }
+        .star-switch:enabled:not([data-dragging]) .star-switch__thumb { --star-lens-travel: inset-inline-start var(--star-lens-spring); }
+        .star-switch--compact:enabled:not([data-dragging]) .star-switch__thumb {
+          --star-lens-travel: inset-inline-start .1s cubic-bezier(.4, 0, .2, 1);
+        }
+        .star-progress--jump .star-progress__value { transition: width .23s cubic-bezier(.4, 0, .2, 1); }
+        .star-spinner--jump circle { transition: stroke-dasharray .23s cubic-bezier(.4, 0, .2, 1); }
+      }
+
+      .star-progress {
+        height: var(--star-size-progress-stroke);
+        background: var(--star-glass-groove) color-mix(in srgb, var(--star-color-disabled-container) calc(100% * var(--star-glass-surface-alpha)), transparent);
+        backdrop-filter: var(--star-glass-blur);
+        box-shadow: var(--star-glass-recess);
+      }
+      .star-progress__value {
+        background: var(--star-glass-groove) var(--star-glass-tint);
+        transition: none;
+      }
+      .star-progress--indeterminate:dir(rtl) .star-progress__value { animation-direction: reverse; }
+      /* Sample the 4px annulus only. A loading-state card belongs to the container, never the ring. */
+      .star-spinner {
+        position: relative;
+        border-radius: 50%;
+      }
+      .star-spinner::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        mask: radial-gradient(closest-side, transparent 78%, #000 81%);
+        background: var(--star-glass-glint) color-mix(in srgb, var(--star-color-on-surface) 12%, transparent);
+        backdrop-filter: var(--star-glass-blur);
+      }
+      .star-spinner svg { position: relative; stroke: var(--star-glass-tint); }
+      .star-spinner:not([aria-valuenow='0']) circle { stroke-linecap: round; }
+    }
+  }
+}

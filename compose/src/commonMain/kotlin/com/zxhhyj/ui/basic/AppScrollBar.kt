@@ -3,7 +3,6 @@ package com.zxhhyj.ui.basic
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
@@ -27,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -174,9 +172,10 @@ fun AppVerticalScrollBar(
                             placeable.place(0, geometry.thumbTop.roundToInt())
                         }
                     }
-                    .clip(CircleShape)
-                    .background(
-                        StarTheme.colors.onSurfaceVariant.copy(alpha = if (dragging) 0.72f else 0.45f)
+                    .surface(
+                        CircleShape,
+                        StarTheme.colors.onSurfaceVariant.copy(alpha = if (dragging) 0.72f else 0.45f),
+                        tinted = true,
                     )
             )
         }

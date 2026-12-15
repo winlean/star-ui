@@ -9,6 +9,8 @@ layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("star-ui/${proje
 kotlin {
     ohosArm64()
     sourceSets {
+        // 鸿蒙没有 Shapes 制品，使用同版本的本地源码。 / No OHOS artifact: compile the matching Shapes 1.2.1 sources locally.
+        commonMain { kotlin.srcDir("src/ohosShapes/kotlin") }
         commonMain.dependencies {
             api(project(":tokens"))
             api(compose.runtime)

@@ -1,6 +1,10 @@
 package com.zxhhyj.ui.basic
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,11 +28,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -44,6 +50,7 @@ import com.zxhhyj.starui.tokens.StarNavigationMode
 import com.zxhhyj.ui.theme.LocalAppWindowSize
 import com.zxhhyj.ui.theme.LocalContentAlpha
 import com.zxhhyj.ui.theme.LocalContentColor
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarTheme
 import com.zxhhyj.ui.theme.availableAppWindowSize
 
@@ -76,7 +83,10 @@ fun <K : Any> StarAdaptiveScaffold(
     insetPaddingValues: PaddingValues = PaddingValues(),
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize().background(StarTheme.colors.background).windowInsetsPadding(windowInsets)) {
+    // Do not cover an explicit StarGlassBackdrop with the scaffold's solid page colour.
+    val hasBackdrop = StarTheme.material == StarMaterial.LiquidGlass && LocalGlassLayer.current != null
+    val base = if (hasBackdrop) Modifier else Modifier.background(StarTheme.colors.background)
+    BoxWithConstraints(modifier.fillMaxSize().then(base).windowInsetsPadding(windowInsets)) {
         val windowSize = availableAppWindowSize()
         val policy = windowSize.adaptiveLayout
         val bottom = policy.navigation == StarNavigationMode.Bottom
@@ -151,18 +161,24 @@ private fun <K : Any> AdaptiveBottomNavigation(
     val spacing = StarTheme.spacing
     val border = StarTheme.sizes.border
     val minItemHeight = (policy.navigationHeight.dp - border - spacing.xs * 2).coerceAtLeast(0.dp)
-    Surface(Modifier.fillMaxWidth().heightIn(min = policy.navigationHeight.dp)) {
+    val glass = StarTheme.material == StarMaterial.LiquidGlass
+    LayeredSurface(
+        modifier = Modifier.fillMaxWidth().heightIn(min = policy.navigationHeight.dp),
+        shape = if (glass) StarTheme.shapes.navigationRailItem else RectangleShape,
+    ) {
         Column {
-            AppDivider(Modifier.fillMaxWidth(), thickness = border)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.md, vertical = spacing.xs).selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                entries.forEach { entry ->
-                    key(entry.id) {
-                        AdaptiveNavigationItem(entry, entry.id == selectedId, onSelect, policy.navigation,
-                            modifier = Modifier.weight(1f), minHeight = minItemHeight)
+            if (!glass) AppDivider(Modifier.fillMaxWidth(), thickness = border)
+            GlassSelectionTrack(Modifier.fillMaxWidth().padding(horizontal = spacing.md, vertical = spacing.xs)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    entries.forEach { entry ->
+                        key(entry.id) {
+                            AdaptiveNavigationItem(entry, entry.id == selectedId, onSelect, policy.navigation,
+                                modifier = Modifier.weight(1f), minHeight = minItemHeight)
+                        }
                     }
                 }
             }
@@ -183,7 +199,11 @@ private fun <K : Any> AdaptiveSideNavigation(
     val spacing = StarTheme.spacing
     val sizes = StarTheme.sizes
     val alignment = if (rail) Alignment.CenterHorizontally else Alignment.Start
-    Surface(Modifier.fillMaxSize()) {
+    val glass = StarTheme.material == StarMaterial.LiquidGlass
+    LayeredSurface(
+        modifier = if (glass && !rail) Modifier.fillMaxSize().padding(spacing.sm) else Modifier.fillMaxSize(),
+        shape = if (glass) StarTheme.shapes.navigationRailItem else RectangleShape,
+    ) {
         Row(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight().padding(
@@ -194,27 +214,32 @@ private fun <K : Any> AdaptiveSideNavigation(
                 verticalArrangement = Arrangement.spacedBy(if (rail) spacing.md else spacing.sm),
             ) {
                 header?.invoke(mode)
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup(),
-                    horizontalAlignment = alignment,
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                GlassSelectionTrack(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    shape = if (rail) StarTheme.shapes.navigationRailItem else StarTheme.shapes.pill,
                 ) {
-                    entries.forEach { entry ->
-                        key(entry.id) {
-                            AdaptiveNavigationItem(
-                                entry = entry,
-                                selected = entry.id == selectedId,
-                                onSelect = onSelect,
-                                mode = mode,
-                                modifier = if (rail) Modifier.width(sizes.railItemWidth) else Modifier.fillMaxWidth(),
-                                minHeight = if (rail) sizes.railItemHeight else sizes.sidebarItemHeight,
-                            )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalAlignment = alignment,
+                        verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                    ) {
+                        entries.forEach { entry ->
+                            key(entry.id) {
+                                AdaptiveNavigationItem(
+                                    entry = entry,
+                                    selected = entry.id == selectedId,
+                                    onSelect = onSelect,
+                                    mode = mode,
+                                    modifier = if (rail) Modifier.width(sizes.railItemWidth) else Modifier.fillMaxWidth(),
+                                    minHeight = if (rail) sizes.railItemHeight else sizes.sidebarItemHeight,
+                                )
+                            }
                         }
                     }
                 }
                 footer?.invoke(mode)
             }
-            Box(Modifier.width(sizes.border).fillMaxHeight().background(StarTheme.colors.outline))
+            if (!glass) Box(Modifier.width(sizes.border).fillMaxHeight().background(StarTheme.colors.outline))
         }
     }
 }
@@ -233,16 +258,25 @@ private fun <K : Any> AdaptiveNavigationItem(
     val typography = StarTheme.typography
     val sidebar = mode == StarNavigationMode.Sidebar
     val rail = mode == StarNavigationMode.Rail
+    val glass = StarTheme.material == StarMaterial.LiquidGlass
+    val source = remember { MutableInteractionSource() }
     val foreground = when {
         !entry.enabled -> colors.onSurfaceDisabled
+        glass -> animateColorAsState(colors.glassLabel(selected), tween(190), label = "navigationInk").value
         selected -> colors.primary
         else -> colors.onSurfaceVariant
     }
+    val shape = if (rail) StarTheme.shapes.navigationRailItem else StarTheme.shapes.navigationItem
+    val selection = if (glass) {
+        val outline = if (rail) shape else StarTheme.shapes.pill
+        Modifier.glassSelectionTarget(selected && entry.enabled, outline).clip(outline).glassFeedback(source, entry.enabled)
+    } else Modifier.surface(shape, if (selected) colors.selectedContainer else Color.Transparent, enabled = entry.enabled, tinted = true)
     val itemModifier = modifier
         .heightIn(min = minHeight)
-        .clip(if (rail) StarTheme.shapes.navigationRailItem else StarTheme.shapes.navigationItem)
-        .background(if (selected) colors.selectedContainer else Color.Transparent)
-        .selectable(selected = selected, enabled = entry.enabled, role = Role.Tab, onClick = { if (!selected) onSelect(entry.id) })
+        .then(selection)
+        .selectable(selected, source, if (glass) null else LocalIndication.current, entry.enabled, Role.Tab) {
+            if (!selected) onSelect(entry.id)
+        }
         .padding(horizontal = if (sidebar) spacing.md else 0.dp, vertical = spacing.xs)
     val labelStyle = when (mode) {
         StarNavigationMode.Sidebar -> typography.label

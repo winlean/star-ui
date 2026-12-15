@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import {
   StarBottomNav,
   StarCheckboxItem,
+  StarChoiceRow,
   StarDivider,
   StarGroup,
   StarIcon,
@@ -16,14 +17,24 @@ import {
   StarSurface,
   StarSwitchItem,
   StarText,
-  StarTopBar
+  StarTheme,
+  StarTopBar,
+  useStarMaterial
 } from '@star/ui'
+import PagePreview from './PagePreview.vue'
 import SiteIcon from './SiteIcon.vue'
 import Spec from './Spec.vue'
 
 const darkMode = ref(false)
 const notification = ref(true)
 const syncInterval = ref(15)
+const setting = ref<'语言与地区' | '关于 Star UI'>()
+const languages = ['简体中文', '繁體中文', 'English']
+const language = ref(languages[0])
+const clock24 = ref(true)
+const weekStarts = ['星期一', '星期日'].map(label => ({ label, value: label }))
+const weekStart = ref(weekStarts[0].value)
+const material = useStarMaterial()
 const navIndex = ref(0)
 const lastAction = ref('尚未操作')
 const shellNav = [
@@ -82,26 +93,55 @@ const shellNav = [
     <code class="block break-words">{{ '<StarSurface tone="container" rounded><StarText>内容</StarText></StarSurface>' }}</code>
   </Spec>
 
-  <Spec id="settings" title="设置项与分组" note="Item 系列提供可组合的设置行：入口、选项、开关、复选框、滑动条。">
-    <StarSurface tone="background" rounded class="space-y-star-md p-star-md">
-      <StarSectionTitle>通用设置</StarSectionTitle>
-      <StarGroup dividers>
-        <StarItem title="语言" subtitle="简体中文" arrow interactive @click="lastAction = '语言设置'">
-          <template #icon><SiteIcon name="settings" /></template>
-        </StarItem>
-        <StarSwitchItem v-model="darkMode" title="深色偏好" subtitle="记住主题设置" />
-        <StarCheckboxItem v-model="notification" title="通知" subtitle="接收更新提醒" />
-        <StarSliderItem v-model="syncInterval" title="同步间隔" :min="5" :max="60" :step="5" :value-label="`${syncInterval} 分钟`" />
-        <StarItem title="不可用的设置项" disabled interactive arrow />
-      </StarGroup>
-      <StarSectionTitle>其他设置</StarSectionTitle>
-      <StarGroup>
-        <StarItem title="关于" arrow interactive @click="lastAction = '关于'" />
-        <StarDivider inset />
-        <StarItem title="版本" subtitle="0.1.0" />
-      </StarGroup>
-    </StarSurface>
-    <StarText as="p" variant="caption" tone="muted" aria-live="polite">{{ lastAction }} · 同步间隔 {{ syncInterval }} 分钟</StarText>
+  <Spec id="settings" title="设置项与分组" note="打开「语言与地区」或「关于」查看二级页。返回后保留设置和列表位置，偏好仅在示例内生效。">
+    <StarTheme :mode="darkMode ? 'dark' : 'light'">
+    <PagePreview id="language-settings" :title="setting" @open="setting = '语言与地区'" @back="setting = undefined">
+      <StarScaffold gutter>
+        <template #topBar><StarTopBar title="设置" /></template>
+        <div class="mx-auto max-w-lg pb-star-lg">
+          <StarSectionTitle>通用设置</StarSectionTitle>
+          <StarGroup dividers>
+            <StarItem title="语言与地区" :subtitle="`${language} · ${clock24 ? '24' : '12'} 小时制`" arrow interactive @click="setting = '语言与地区'">
+              <template #icon><SiteIcon name="settings" /></template>
+            </StarItem>
+            <StarSwitchItem v-model="darkMode" title="深色模式" subtitle="同时应用于设置子页" />
+            <StarCheckboxItem v-model="notification" title="通知" subtitle="接收更新提醒" />
+            <StarSliderItem v-model="syncInterval" title="同步间隔" :min="5" :max="60" :step="5" :value-label="`${syncInterval} 分钟`" />
+            <StarItem title="不可用的设置项" disabled interactive arrow />
+          </StarGroup>
+          <StarSectionTitle>其他设置</StarSectionTitle>
+          <StarGroup>
+            <StarItem title="关于" arrow interactive @click="setting = '关于 Star UI'" />
+            <StarDivider inset />
+            <StarItem title="版本" subtitle="0.1.0" />
+          </StarGroup>
+        </div>
+      </StarScaffold>
+      <template #detail>
+        <template v-if="setting === '语言与地区'">
+          <StarSectionTitle>显示语言</StarSectionTitle>
+          <StarGroup dividers>
+            <StarItem v-for="name in languages" :key="name" :title="name" :selected="language === name" interactive @click="language = name">
+              <template v-if="language === name" #trailing><span aria-hidden="true" class="language-check text-star-primary">✓</span></template>
+            </StarItem>
+          </StarGroup>
+          <StarSectionTitle>日期与时间</StarSectionTitle>
+          <StarGroup dividers>
+            <StarSwitchItem v-model="clock24" title="24 小时制" :subtitle="clock24 ? '18:30' : '下午 6:30'" />
+            <div class="p-star-lg"><StarChoiceRow v-model="weekStart" label="每周第一天" :items="weekStarts" /></div>
+          </StarGroup>
+        </template>
+        <StarGroup v-else dividers>
+          <StarItem title="Star UI" subtitle="Compose 与 Vue 组件库">
+            <template #icon><SiteIcon name="star" filled /></template>
+          </StarItem>
+          <StarItem title="版本" subtitle="0.1.0" />
+          <StarItem title="主题材质" :subtitle="material === 'liquid-glass' ? '液态玻璃' : '经典'" />
+        </StarGroup>
+      </template>
+    </PagePreview>
+    </StarTheme>
+    <StarText as="p" variant="caption" tone="muted" aria-live="polite">{{ language }} · 每周从{{ weekStart }}开始 · 同步间隔 {{ syncInterval }} 分钟</StarText>
     <code class="block break-words">{{ '<StarGroup dividers><StarSwitchItem v-model="enabled" title="启用" /></StarGroup>' }}</code>
   </Spec>
 
@@ -150,3 +190,25 @@ const shellNav = [
     <code class="block break-words">{{ '<StarScaffold><template #topBar><StarTopBar title="设置" /></template>…</StarScaffold>' }}</code>
   </Spec>
 </template>
+
+<style scoped>
+@media (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    .page-preview--glass .language-check {
+      display: grid;
+      place-items: center;
+      width: var(--star-size-icon-default);
+      height: var(--star-size-icon-default);
+      border-radius: 50%;
+      background: var(--star-glass-glint) var(--star-glass-tint);
+      box-shadow: var(--star-glass-edge);
+      color: var(--star-color-on-primary);
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .page-preview--glass .language-check { animation: check-in var(--star-glass-spring); }
+    }
+  }
+}
+@keyframes check-in { from { opacity: 0; scale: .65; } }
+</style>

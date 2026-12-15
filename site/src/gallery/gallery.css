@@ -1,0 +1,68 @@
+.gallery {
+  position: relative;
+  isolation: isolate;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  font-family: Roboto, Arial, sans-serif;
+  color: var(--star-color-on-surface);
+  background: var(--star-color-background);
+  line-height: normal;
+}
+.gallery-shell { position: relative; }
+.gallery-brand { display: block; font-size: var(--star-text-brand-size); font-weight: var(--star-text-brand-weight); line-height: 25px; }
+.gallery-title { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.gallery-toolbar .gallery-mode.star-button { --star-glass-button-tint: .42; min-width: 64px; padding-inline: 14px; font-size: 16px; }
+.gallery-toolbar .star-top-bar__toolbar { overflow: clip; }
+.gallery-toolbar .star-top-bar__back-icon { --star-icon-size: var(--star-size-icon-default); }
+.gallery-shell > .star-adaptive-scaffold__navigation { position: relative; z-index: 1; }
+/* Compose overlays its idle scrollbar rather than allocating a desktop gutter. */
+.gallery-scroll-thumb { display: none; }
+@media (forced-colors: none) {
+  .gallery-shell .star-scaffold__viewport { scrollbar-width: none; }
+  .star-scaffold__viewport.star-scroll-area--scrolling .gallery-scroll-thumb {
+    display: block; position: fixed; pointer-events: none; z-index: 2; inset-inline-end: 0;
+    top: 0; width: var(--star-size-scrollbar-width);
+    background: var(--star-scrollbar-thumb); border-radius: var(--star-radius-pill);
+  }
+}
+.gallery-toolbar.star-top-bar--large .star-top-bar__fixed { border-bottom: 1px solid var(--star-color-outline); }
+.gallery-page { padding-block: var(--star-space-lg) var(--star-space-xxl); outline: none; container-type: inline-size; }
+.gallery-page--overview { padding-top: 0; }
+.gallery-caption {
+  color: var(--star-glass-muted, var(--star-color-on-surface-variant));
+  font-size: var(--star-text-caption-size);
+  line-height: 15px;
+  padding-block: var(--star-space-lg) var(--star-space-sm);
+}
+.gallery .gallery-form {
+  padding: var(--star-space-md) var(--star-space-lg);
+  display: flex; flex-direction: column;
+  gap: var(--star-space-md);
+}
+.gallery-caption:has(+ .gallery-form) { padding-top: var(--star-space-xxl); }
+.gallery-columns { display: grid; min-width: 0; gap: var(--star-space-md); grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 684px) {
+  .gallery-columns { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--star-space-lg); }
+}
+.gallery .star-dialog:is(.star-bottom-sheet, .star-dialog--alert) .star-dialog__title {
+  font-size: var(--star-text-section-title-size); font-weight: var(--star-text-section-title-weight);
+}
+/* The demo also uses Compose's compact classic controls. Don't override the host's classic defaults. */
+.gallery[data-star-material="classic"] {
+  & .star-item__subtitle { margin-top: 0; line-height: 16px; }
+  & .star-item__title { line-height: 18px; }
+  & .star-group--dividers > * + * { margin-top: var(--star-size-border); }
+  & .star-setting-item:hover:not(:active) { --star-shape-background: transparent; }
+  & .star-switch[aria-checked=false] .star-switch__track { background: var(--star-color-on-surface-disabled); }
+  & .star-switch__track { opacity: 1; box-shadow: none; }
+  & .star-switch__thumb { background: white; box-shadow: none; }
+  & .star-slider-item .star-slider__input {
+    block-size: var(--star-size-icon-small);
+    --star-size-progress-stroke: 6px;
+    --star-size-icon: var(--star-size-icon-small);
+    --star-slider-inactive: var(--star-color-on-surface-disabled);
+    --star-slider-thumb: white;
+  }
+  & .star-slider-item .star-slider__input:disabled { --star-slider-active: var(--star-slider-inactive); }
+}

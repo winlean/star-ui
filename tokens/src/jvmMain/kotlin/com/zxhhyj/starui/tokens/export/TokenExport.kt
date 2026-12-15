@@ -6,6 +6,7 @@ import com.zxhhyj.starui.tokens.StarBreakpoints
 import com.zxhhyj.starui.tokens.StarColor
 import com.zxhhyj.starui.tokens.StarColorScheme
 import com.zxhhyj.starui.tokens.StarElevation
+import com.zxhhyj.starui.tokens.StarGlass
 import com.zxhhyj.starui.tokens.StarLayout
 import com.zxhhyj.starui.tokens.StarOpacity
 import com.zxhhyj.starui.tokens.StarPalette
@@ -19,23 +20,15 @@ import com.zxhhyj.starui.tokens.starLightColorScheme
 import java.io.File
 
 private const val GENERATED_NOTE = "由 ./gradlew :tokens:exportWeb 生成，不要手改。"
-private val fontStack = "'${StarTypography.fontFamily}', 'HarmonyOS Sans', system-ui, sans-serif"
 
 fun main(args: Array<String>) {
-    val outputDir = File(args.firstOrNull() ?: error("用法：exportWeb <输出目录> <共享资源目录>"))
-    val resourcesDir = File(args.getOrNull(1) ?: error("缺少共享资源目录"))
+    val outputDir = File(args.firstOrNull() ?: error("用法：exportWeb <输出目录>"))
     outputDir.mkdirs()
-    val fontDir = outputDir.resolve("fonts").apply { mkdirs() }
-    StarTypography.fontFaces.forEach { face ->
-        resourcesDir.resolve("font/${face.fileName}").copyTo(fontDir.resolve(face.fileName), overwrite = true)
-    }
-    resourcesDir.resolve("files/harmonyos_sans_license.txt").copyTo(fontDir.resolve("LICENSE.txt"), overwrite = true)
 
     val light = starLightColorScheme()
     val dark = starDarkColorScheme()
 
     writeText(outputDir, "tokens.css", renderCss(light, dark))
-    writeText(outputDir, "fonts.css", renderFontCss())
     writeText(outputDir, "adaptive.css", renderAdaptiveCss())
     writeText(outputDir, "tokens.tailwind.css", renderTailwindTheme(light, dark))
     writeText(outputDir, "tokens.ts", renderTypeScript(light, dark))
@@ -67,20 +60,6 @@ private fun renderCss(light: StarColorScheme, dark: StarColorScheme): String = b
     appendLine("}")
     appendLine()
     appendBlock("[data-theme=\"dark\"]", colorSection(dark))
-}
-
-private fun renderFontCss(): String = buildString {
-    appendLine("/* HarmonyOS Sans Fonts. $GENERATED_NOTE See fonts/LICENSE.txt. */")
-    StarTypography.fontFaces.forEach { face ->
-        val weight = if (face.minWeight == face.maxWeight) "${face.minWeight}" else "${face.minWeight} ${face.maxWeight}"
-        appendLine("@font-face {")
-        appendLine("  font-family: '${StarTypography.fontFamily}';")
-        appendLine("  font-style: normal;")
-        appendLine("  font-weight: $weight;")
-        appendLine("  font-display: swap;")
-        appendLine("  src: url('./fonts/${face.fileName}') format('truetype');")
-        appendLine("}")
-    }
 }
 
 private fun renderAdaptiveCss(): String = buildString {
@@ -116,7 +95,6 @@ private fun renderTailwindTheme(light: StarColorScheme, dark: StarColorScheme): 
     appendLine("/* 在 @import \"tailwindcss\" 之后引入；深色由下面的变量覆盖接管。 */")
     appendLine()
     appendLine("@theme {")
-    appendLine("  --font-sans: $fontStack;")
     colorSection(light).flatMap { it.entries }
         .forEach { (name, value) -> appendLine("  ${name.replace("--star-color-", "--color-star-")}: $value;") }
     radiusSection().forEach { (name, value) -> appendLine("  ${name.replace("--star-radius-", "--radius-star-")}: $value;") }
@@ -154,12 +132,12 @@ private fun constantSections(): List<Section> = listOf(
     Section("size", sizeSection()),
     Section("radius", radiusSection()),
     Section("shape styles", shapeStyleSection()),
-    Section("font", listOf("--star-font-family" to fontStack)),
     Section("typography", typographySection()),
     Section("layout", layoutSection()),
     Section("breakpoint", breakpointSection()),
     Section("elevation", elevationSection()),
     Section("opacity", opacitySection()),
+    Section("glass", glassSection()),
 )
 
 private fun paletteEntries(): List<Pair<String, String>> = listOf(
@@ -334,6 +312,14 @@ private fun opacitySection(): List<Pair<String, String>> = listOf(
     "toast" to StarOpacity.toast,
 ).map { (name, value) -> "--star-opacity-$name" to number(value) }
 
+private fun glassSection(): List<Pair<String, String>> = listOf(
+    "surface-alpha" to StarGlass.surfaceAlpha,
+    "tint-alpha" to StarGlass.tintAlpha,
+    "shine-alpha" to StarGlass.shineAlpha,
+    "rim-alpha" to StarGlass.rimAlpha,
+    "shade-alpha" to StarGlass.shadeAlpha,
+).map { (name, value) -> "--star-glass-$name" to number(value) }
+
 private fun adaptiveDimensions(layout: StarAdaptiveLayout): List<Pair<String, Float>> = listOf(
     "min-width" to layout.minWidth,
     "navigation-width" to layout.navigationWidth,
@@ -358,12 +344,6 @@ private fun renderTypeScript(light: StarColorScheme, dark: StarColorScheme): Str
     appendLine("// 尺寸为无量纲 dp 数值（写 CSS 时配单位或直接用 starVar）；radius 带单位，直接就是 CSS 值。")
     appendLine()
     appendLine("export const starTokens = {")
-    appendLine("  fontFamily: '${StarTypography.fontFamily}',")
-    appendLine("  fontFaces: [")
-    StarTypography.fontFaces.forEach { face ->
-        appendLine("    { fileName: '${face.fileName}', minWeight: ${face.minWeight}, maxWeight: ${face.maxWeight} },")
-    }
-    appendLine("  ],")
     appendLine("  palette: {")
     paletteEntries().forEach { (name, value) -> appendLine("    ${identifier(name.removePrefix("--star-palette-"))}: '$value',") }
     appendLine("  },")
@@ -406,6 +386,9 @@ private fun renderTypeScript(light: StarColorScheme, dark: StarColorScheme): Str
     appendLine("  },")
     appendLine("  opacity: {")
     numericEntries(opacitySection(), "--star-opacity-").forEach { (name, value) -> appendLine("    $name: $value,") }
+    appendLine("  },")
+    appendLine("  glass: {")
+    numericEntries(glassSection(), "--star-glass-").forEach { (name, value) -> appendLine("    $name: $value,") }
     appendLine("  },")
     appendLine("} as const")
     appendLine()

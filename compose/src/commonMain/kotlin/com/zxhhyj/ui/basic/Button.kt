@@ -1,11 +1,15 @@
 package com.zxhhyj.ui.basic
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -24,21 +28,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import com.zxhhyj.ui.theme.LocalContentColor
 import com.zxhhyj.ui.theme.StarElevation
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarSizes
 import com.zxhhyj.ui.theme.StarSpacing
 import com.zxhhyj.ui.theme.StarTheme
+import com.zxhhyj.starui.tokens.StarGlass
+import kotlin.math.abs
 
 /**
  * 按钮颜色容器，语义与 Material 2 的 ButtonColors 一致。
@@ -66,6 +85,7 @@ private class DefaultButtonColors(
     private val enabledContentColor: Color,
     private val disabledBackgroundColor: Color,
     private val disabledContentColor: Color,
+    val clearTint: Float? = null,
 ) : ButtonColors {
     @Composable
     override fun backgroundColor(enabled: Boolean): Color =
@@ -122,6 +142,16 @@ object ButtonDefaults {
         disabledContentColor = disabledContentColor,
     )
 
+    /** 玻璃模式下折射背景；经典模式保留实色。 / A lens over artwork, or a solid surface in Classic. */
+    @Composable
+    fun clearButtonColors(
+        tint: Float = .6f,
+        contentColor: Color = StarTheme.colors.onSurface,
+    ): ButtonColors = DefaultButtonColors(
+        StarTheme.colors.surface, contentColor, StarTheme.colors.disabledContainer,
+        StarTheme.colors.onSurfaceDisabled, clearTint = tint.coerceIn(0f, 1f),
+    )
+
     @Composable
     fun textButtonColors(
         contentColor: Color = StarTheme.colors.primary,
@@ -170,21 +200,24 @@ fun Button(
     val backgroundColor = colors.backgroundColor(enabled)
     val contentColor = colors.contentColor(enabled)
     val elevationValue = elevation?.elevation(enabled, source) ?: 0.dp
+    val glass = enabled && backgroundColor.alpha > 0f && StarTheme.material == StarMaterial.LiquidGlass
+    val surface = if (glass) {
+        val outline = if (shape == StarTheme.shapes.button) StarTheme.shapes.pill else shape
+        val tint = (colors as? DefaultButtonColors)?.clearTint
+        modifier.glassButton(source, outline, backgroundColor, tint, border, elevationValue)
+    } else if (!enabled && StarTheme.material == StarMaterial.LiquidGlass && LocalGlassLayer.current != null &&
+        backgroundColor == StarTheme.colors.disabledContainer) {
+        // Disabled buttons keep the same silhouette, but never join or react to a pointer.
+        val outline = if (shape == StarTheme.shapes.button) StarTheme.shapes.pill else shape
+        modifier.surface(outline, backgroundColor, border, elevationValue)
+    } else {
+        modifier.surface(shape, backgroundColor, border, elevationValue, enabled, tinted = true)
+    }
     Box(
-        modifier = modifier
-            .then(
-                if (elevationValue > 0.dp) {
-                    Modifier.shadow(elevation = elevationValue, shape = shape, clip = false)
-                } else {
-                    Modifier
-                }
-            )
-            .background(color = backgroundColor, shape = shape)
-            .then(if (border != null) Modifier.border(border = border, shape = shape) else Modifier)
-            .clip(shape)
+        modifier = surface
             .clickable(
                 interactionSource = source,
-                indication = LocalIndication.current,
+                indication = if (glass) null else LocalIndication.current,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
@@ -201,6 +234,84 @@ fun Button(
             )
         }
     }
+}
+
+@Composable
+private fun Modifier.glassButton(
+    source: InteractionSource,
+    shape: Shape,
+    color: Color,
+    tint: Float?,
+    border: BorderStroke?,
+    elevation: Dp,
+): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val hover by source.collectIsHoveredAsState()
+    val px = LocalDensity.current.density
+    var extent by remember { mutableStateOf(0f) }
+    val limit = if (extent in 1f..(72f * px)) 4f * px + extent * .15f else 10f * px
+    var keyboardFocus by remember { mutableStateOf(false) }
+    var pointerFocus by remember { mutableStateOf(false) }
+    var light by remember { mutableStateOf<Offset?>(null) }
+    var pull by remember { mutableStateOf(Offset.Zero) }
+    val shift by animateOffsetAsState(pull, spring(.58f, 440f), label = "buttonPull")
+    val pressure by animateFloatAsState(if (pressed) 1f else 0f, spring(.6f, 330f), label = "buttonPressure")
+    val swell by animateFloatAsState(if (hover) 1f else 0f, spring(.74f, 380f), label = "buttonHover")
+    // 只旁听，点击、键盘和滚动取消均由原 clickable 处理。 / Observe without consuming the button's input.
+    val sensor = onSizeChanged { extent = maxOf(it.width, it.height).toFloat() }.onFocusChanged {
+        if (!it.isFocused) pointerFocus = false
+        keyboardFocus = it.isFocused && !pointerFocus
+    }.pointerInput(limit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            pointerFocus = true
+            keyboardFocus = false
+            light = down.position
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Final)
+                    val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!pointer.pressed || (pointer.isConsumed && pointer.position != pointer.previousPosition)) break
+                    light = pointer.position
+                    val delta = pointer.position - down.position
+                    val resistance = if (extent <= 72f * px) 1.82f else 3f
+                    pull = delta * (limit / (limit * resistance + delta.getDistance()))
+                }
+            } finally {
+                pull = Offset.Zero
+            }
+        }
+    }
+    val expansion = minOf(.08f, 12f * px / extent.coerceAtLeast(1f))
+    val stretch = (abs(shift.x) - abs(shift.y)) / limit * expansion
+    val zoom = 1f + expansion * (pressure + .35f * swell * (1f - pressure))
+    val scale = Offset(zoom + stretch, zoom - stretch)
+    val transform = Modifier.graphicsLayer {
+        translationX = shift.x
+        translationY = shift.y
+        scaleX = scale.x
+        scaleY = scale.y
+    }
+    val outline = border ?: if (keyboardFocus) BorderStroke(2.dp, StarTheme.colors.onSurface) else null
+    if (border == null && elevation == 0.dp && (shape == StarTheme.shapes.pill || shape == CircleShape)) {
+        val fill = color.copy(alpha = color.alpha * (tint ?: StarGlass.tintAlpha))
+        val field = buttonField(DropStyle(fill, shift, scale, light, pressure))
+        if (field != null) {
+            // Keep sampling in unscaled layout space. Only text, focus and the hit area move with the lens.
+            return sensor.then(field).then(transform)
+                .then(if (outline != null) Modifier.border(outline, shape) else Modifier).clip(shape)
+        }
+    }
+    val raised = if (tint != null && elevation == 0.dp) 5.dp else elevation
+    return sensor.then(transform).then(if (raised > 0.dp) Modifier.shadow(raised, shape, clip = false) else Modifier)
+        .then(if (outline != null) Modifier.border(outline, shape) else Modifier)
+        .glassLens(shape, color, tint ?: StarGlass.tintAlpha)
+        .drawBehind {
+            if (pressure > .001f && size.height > 0f) {
+                val glow = Color.White.copy(alpha = (.44f * pressure).coerceAtMost(1f))
+                drawRect(Brush.radialGradient(listOf(glow, Color.Transparent), light ?: center, size.height * 1.15f))
+            }
+        }
 }
 
 /**
@@ -231,9 +342,10 @@ fun TextButton(
                 }
             )
             .clip(shape)
+            .glassFeedback(source, enabled)
             .clickable(
                 interactionSource = source,
-                indication = LocalIndication.current,
+                indication = if (StarTheme.material == StarMaterial.LiquidGlass) null else LocalIndication.current,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
@@ -266,18 +378,32 @@ fun IconButton(
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     Box(
-        modifier = modifier
-            .size(StarSizes.iconButton)
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = source,
-                indication = LocalIndication.current,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            ),
+        modifier = modifier.size(StarSizes.iconButton).iconButtonSurface(source, CircleShape, enabled, onClick),
         contentAlignment = Alignment.Center,
     ) {
         content()
     }
+}
+
+/** 仅为交互图标复用透明按钮的光学与按压反馈，不给普通图标或文字加底。 */
+@Composable
+internal fun Modifier.iconButtonSurface(
+    source: MutableInteractionSource,
+    shape: Shape,
+    enabled: Boolean,
+    onClick: () -> Unit,
+): Modifier {
+    val glass = enabled && StarTheme.material == StarMaterial.LiquidGlass
+    val face = if (glass) {
+        glassButton(source, shape, StarTheme.colors.surface, tint = .44f, border = null, elevation = 0.dp)
+    } else if (!enabled && StarTheme.material == StarMaterial.LiquidGlass) {
+        surface(shape, StarTheme.colors.disabledContainer.copy(.52f))
+    } else clip(shape)
+    return face.clickable(
+        interactionSource = source,
+        indication = if (glass) null else LocalIndication.current,
+        enabled = enabled,
+        role = Role.Button,
+        onClick = onClick,
+    )
 }

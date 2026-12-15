@@ -49,8 +49,9 @@ export { default as StarAdaptiveGrid } from './components/StarAdaptiveGrid.vue'
 export { default as StarVirtualList } from './components/StarVirtualList.vue'
 export { default as StarImage } from './components/StarImage.vue'
 export { default as StarTheme } from './components/StarTheme.vue'
-export { createStarColorScheme, starLightColorScheme, starDarkColorScheme, starColorSchemeStyle, useStarColorScheme } from './theme'
-export type { StarBaseColors, StarColorInput, StarColorScheme, StarColorRole, StarThemeMode } from './theme'
+export { useStarGlassSupport, type StarGlassSupport } from './glass-support'
+export { createStarColorScheme, starLightColorScheme, starDarkColorScheme, starColorSchemeStyle, useStarColorScheme, useStarMaterial } from './theme'
+export type { StarBaseColors, StarColorInput, StarColorScheme, StarColorRole, StarThemeMode, StarMaterial } from './theme'
 
 export type {
   StarAdaptiveNavigationItem,

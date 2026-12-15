@@ -22,13 +22,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.zxhhyj.ui.theme.LocalContentAlpha
 import com.zxhhyj.ui.theme.LocalContentColor
 import com.zxhhyj.ui.theme.LocalTextStyle
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarSizes
 import com.zxhhyj.ui.theme.StarTheme
 
@@ -40,19 +43,16 @@ fun HorizontalNavigationBar(
     contentColor: Color = StarTheme.colors.primary,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Surface(
+    LayeredSurface(
         color = backgroundColor,
+        shape = if (StarTheme.material == StarMaterial.LiquidGlass) StarTheme.shapes.pill else RectangleShape,
         contentColor = contentColor,
         elevation = 0.dp,
         modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            content = content,
-        )
+        GlassSelectionTrack {
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween, content = content)
+        }
     }
 }
 
@@ -64,18 +64,16 @@ fun VerticalNavigationBar(
     contentColor: Color = StarTheme.colors.primary,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
+    LayeredSurface(
         color = backgroundColor,
+        shape = if (StarTheme.material == StarMaterial.LiquidGlass) StarTheme.shapes.navigationRailItem else RectangleShape,
         contentColor = contentColor,
         elevation = 0.dp,
         modifier = modifier,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .selectableGroup(),
-            content = content,
-        )
+        GlassSelectionTrack {
+            Column(Modifier.fillMaxHeight().selectableGroup(), content = content)
+        }
     }
 }
 
@@ -90,7 +88,7 @@ fun RowScope.NavigationItem(
     label: @Composable (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     selectedContentColor: Color = LocalContentColor.current,
-    unselectedContentColor: Color = StarTheme.colors.onSurfaceDisabled,
+    unselectedContentColor: Color = defaultInactiveColor(enabled),
 ) {
     BaseNavigationItem(
         selected,
@@ -118,7 +116,7 @@ fun ColumnScope.NavigationItem(
     label: @Composable (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     selectedContentColor: Color = LocalContentColor.current,
-    unselectedContentColor: Color = StarTheme.colors.onSurfaceDisabled,
+    unselectedContentColor: Color = defaultInactiveColor(enabled),
 ) {
     BaseNavigationItem(
         selected,
@@ -135,6 +133,11 @@ fun ColumnScope.NavigationItem(
 }
 
 @Composable
+private fun defaultInactiveColor(enabled: Boolean) = if (enabled && StarTheme.material == StarMaterial.LiquidGlass) {
+    StarTheme.colors.glassLabel()
+} else StarTheme.colors.onSurfaceDisabled
+
+@Composable
 private fun BaseNavigationItem(
     selected: Boolean,
     onClick: () -> Unit,
@@ -146,20 +149,25 @@ private fun BaseNavigationItem(
     selectedContentColor: Color,
     unselectedContentColor: Color,
 ) {
+    val glass = StarTheme.material == StarMaterial.LiquidGlass
     NavigationTransition(
         selectedContentColor,
         unselectedContentColor,
-        selected,
+        selected && (!glass || enabled),
     ) {
         Column(
             modifier = modifier
+                .then(if (glass) {
+                    Modifier.glassSelectionTarget(selected && enabled, StarTheme.shapes.pill)
+                        .clip(StarTheme.shapes.pill).glassFeedback(interactionSource, enabled)
+                } else Modifier)
                 .selectable(
                     selected = selected,
                     onClick = onClick,
                     enabled = enabled,
                     role = Role.Tab,
                     interactionSource = interactionSource,
-                    indication = LocalIndication.current,
+                    indication = if (glass) null else LocalIndication.current,
                 )
                 .heightIn(min = NavigationLength),
             horizontalAlignment = Alignment.CenterHorizontally,

@@ -4,14 +4,14 @@ Star 的设计令牌与多端实现：`tokens` 定义一次颜色、尺寸、形
 
 ## 平台支持
 
-| 平台 | 状态 | 说明 |
-|---|---|---|
-| Android（Compose） | 支持 | `:compose` 声明 android 目标，`minSdk` 与 `compileSdk` 见 `gradle/libs.versions.toml`；Compose 矢量资源随库打包 |
-| JVM（Compose Desktop） | 支持 | `:compose` 的 `jvm()` 目标；测试通过 `compose.desktop.currentOs` 运行，见 `compose/build.gradle.kts` |
-| wasmJs | 支持 | `:tokens` 与 `:compose` 均声明 `wasmJs { browser() }` |
-| Web（`@star/ui` npm 包） | 支持 | Vue 组件与生成的令牌 CSS / TS；入口见下方 exports 表，未发布到 registry 时用 `file:` 链接 |
-| Web（陈列站 `site`） | 支持 | Vite + Vue 站点，本地 `pnpm --filter @star/ui-site dev` |
-| OpenHarmony arm64 | 部分支持 | `ohos/` 是独立构建，使用 CPF fork 的 Kotlin / Compose 版本编译 `tokens` 与 `compose`；主 Gradle 构建不含该目标，版本映射见 `ohos/settings.gradle.kts` |
+| 平台 | 状态 |
+| --- | --- |
+| Android（Compose） | 支持 |
+| JVM（Compose Desktop） | 支持 |
+| wasmJs | 支持 |
+| Web（`@star/ui`） | 支持 |
+| Web（陈列站） | 支持 |
+| OpenHarmony arm64 | 部分支持 |
 
 ## 导入
 
@@ -24,24 +24,42 @@ Star 的设计令牌与多端实现：`tokens` 定义一次颜色、尺寸、形
 | `web/` | — | npm 包 `@star/ui`：令牌产物 + Vue 组件 |
 | `site/` | — | 组件与令牌陈列站，不对外发布 |
 
-### Gradle（project 依赖）
+### Gradle（Maven 坐标）
 
-本仓库没有 `maven-publish` 配置，**尚未发布任何 Maven 制品**，因此不存在 Maven 坐标和版本号；仓库内以 project 依赖方式引入：
+`tokens` 与 `compose` 发布到 CNB Maven 仓库，消费方无需把本仓库放进自己的 Gradle 构建：
 
 ```kotlin
 // settings.gradle.kts
-include(":tokens", ":compose")
-```
-
-```kotlin
-// compose 或应用模块的 build.gradle.kts
-commonMain.dependencies {
-    api(project(":tokens"))
-    implementation(project(":compose"))
+dependencyResolutionManagement {
+    repositories {
+        maven("https://maven.cnb.cool/zxhhyj.com/maven/-/packages/")
+    }
 }
 ```
 
-`compose` 已经以 `api(project(":tokens"))` 传递令牌，只用到 `StarTheme` 等组件时通常只需要 `project(":compose")`。把本仓库放在自己的构建里（例如作为 git submodule 或同级目录）时，路径按实际位置调整；`:tokens`、`:compose` 需要落在同一个 Gradle 构建中。
+```kotlin
+// build.gradle.kts：按实际版本替换 <version>
+commonMain.dependencies {
+    implementation("com.zxhhyj:star-ui-compose:<version>")
+}
+```
+
+可用坐标（Kotlin Multiplatform，含 Android / JVM / wasmJs 变体，均带 `star-ui-` 前缀）：
+
+| 坐标 | 用途 |
+|---|---|
+| `com.zxhhyj:star-ui-compose` | Compose Multiplatform 通用组件与主题，保留 `com.zxhhyj.ui.*` 包名 |
+| `com.zxhhyj:star-ui-tokens` | 平台中立的设计令牌；`compose` 会以 `api` 传递它 |
+
+只用到 `StarTheme` 等组件时通常只需要 `star-ui-compose`。发布版本来自 `v<version>` 标签（例如 `v1.0.0`），可在 [releases 页面](https://cnb.cool/zxhhyj.com/star-ui/-/releases)查看已发布版本。**OpenHarmony 没有发布产物**：`ohos/` 是独立构建，仍以源码方式引入 `tokens`、`compose` 目录。
+
+仓库内开发也可继续使用 project 依赖：`include(":tokens", ":compose")`，依赖写法为 `implementation(project(":compose"))`；`compose` 已经以 `api(project(":tokens"))` 传递令牌。把本仓库作为同级目录或 git submodule 引入时，路径按实际位置调整，`:tokens`、`:compose` 需要落在同一个 Gradle 构建中。
+
+### Gradle（发布）
+
+- `main` 的 push / pull request 会运行 `:tokens:jvmTest :compose:jvmTest :compose:testAndroidHostTest`。
+- 推送 `v<version>` 标签（版本号需为 `X.Y.Z` 或 `-alpha01` / `-beta01` / `-rc01` 这类后缀）由 CNB 流水线发布；已存在的版本会被拒绝，不覆盖已发布制品。
+- 本地发布演练可用 `./gradlew -PreleaseVersion=0.0.1 -PpublishRepoUrl=file:///绝对路径/空目录 publishAllToCnb` 写到本地目录；正式仓库默认是 `https://maven.cnb.cool/zxhhyj.com/maven/-/packages/`，凭据取 `CNB_TOKEN`（或 `-PpublishPassword=...`）。
 
 ### npm（`@star/ui`）
 
@@ -62,14 +80,13 @@ pnpm add file:../star-ui/web
 | 入口 | 内容 |
 |---|---|
 | `@star/ui` | Vue 组件，以及 `StarShapes`、`starShapePath`、`vStarShape`、`useStarAdaptiveLayout` 等具名导出 |
-| `@star/ui/style.css` | 组件样式入口，已引入字体 |
+| `@star/ui/style.css` | 组件样式入口 |
 | `@star/ui/tokens.css` | `:root` 与 `[data-theme="dark"]` 令牌变量，手写 CSS 直接用 |
-| `@star/ui/fonts.css` | HarmonyOS Sans SC 的 `@font-face` 与 `--star-font-family` |
 | `@star/ui/adaptive.css` | 响应式档位变量、媒体查询与局部尺寸覆盖 |
 | `@star/ui/tokens.tailwind.css` | Tailwind v4 `@theme` 块，带 `bg-star-primary` 一类工具类 |
 | `@star/ui/tokens` | 类型化常量与 `starVar` 引用映射（TypeScript 源码） |
 | `@star/ui/tokens.json` | 扁平的 `变量名 → 值` 映射 |
-| `@star/ui/font-license.txt`、`@star/ui/shape-license.txt` | 字体许可、Kyant0/Shapes 许可原文 |
+| `@star/ui/shape-license.txt` | Kyant0/Shapes 许可原文 |
 
 除 `style.css` 与 `shape-license.txt` 外，其余入口都指向 `web/src/generated/` 下的生成文件（在 `.gitignore` 里，**不入库**）：先跑一次 `./gradlew :tokens:exportWeb` 再安装或构建，否则 CSS / TS 入口是空的。
 
@@ -98,7 +115,6 @@ pnpm add file:../star-ui/web
 | 文件 | 用途 |
 |---|---|
 | `tokens.css` | `:root` + `[data-theme="dark"]` 变量 |
-| `fonts.css`、`fonts/` | 共享 HarmonyOS Sans SC 可变字体、原始许可、`@font-face` 声明 |
 | `adaptive.css` | 同一份布局档位生成的响应式变量与媒体查询 |
 | `tokens.tailwind.css` | Tailwind v4 `@theme` 块 |
 | `tokens.ts` | 类型化常量与 `starVar` 引用映射 |
@@ -135,6 +151,10 @@ fun Example() {
 
 ### Web 用法
 
+**最低支持版本**：Vue 3.5.40（3.x）；Chrome、Edge 和 Android System WebView 143，Firefox 146，Safari、iOS / iPadOS 和 WKWebView 26.4。以浏览器内核为准，不是 Android 系统或 iOS 上第三方浏览器的应用版本。组件库与示例站点的 JS / CSS 构建目标共用 [Browserslist 配置](web/package.json)，下限按 [CSS `@scope` 跨引擎兼容情况](https://web-platform-dx.github.io/web-features-explorer/features/scope/) 选取。
+
+对照 Compose 的液态玻璃效果，优先用 Chromium 143+。Firefox 和 WebKit 使用相同的布局、磨砂、按钮液桥与拖动交互，不依赖它们尚不能稳定绘制的 SVG 背景位移（[WebKit](https://bugs.webkit.org/show_bug.cgi?id=245510)、[Firefox](https://bugzilla.mozilla.org/show_bug.cgi?id=1961378)）。已识别的低版本或缺少关键特性的浏览器会尽量以经典样式运行，但不在支持范围内。
+
 ```bash
 ./gradlew :tokens:exportWeb
 pnpm install
@@ -154,6 +174,31 @@ import '@star/ui/style.css'
 ```
 
 `web` 与 `site` 是 pnpm workspace 的两个包，`site` 通过 `workspace:*` 链接到 `web`，改完组件重新 `pnpm --filter @star/ui build` 就能在陈列站里看到，不用重装依赖。
+
+### 主题材质：经典 / 液态玻璃
+
+材质是 `StarTheme` 的独立选项。把它绑定到设置页的开关即可，不需要重建配色、字体或形状。根主题默认经典，子主题不指定材质时继承；可显式切回经典。卡片、导航、表单、选择控件、进度指示器和浮层都跟随这个开关。无需给每个组件单独套一层玻璃。
+
+```kotlin
+StarTheme(material = if (glass) StarMaterial.LiquidGlass else StarMaterial.Classic) {
+    AppContent()
+}
+```
+
+```vue
+<StarTheme :material="glass ? 'liquid-glass' : 'classic'">
+  <AppContent />
+</StarTheme>
+```
+
+- Compose：用 `StarTheme.material` 读取当前值。`AppScaffold` 的标准顶栏会模糊滚动到下方的内容。让圆角卡片、按钮等折射指定的背景时，使用 [StarGlassBackdrop](compose/README.md#液态玻璃) 将背景和控件分层。
+- Vue：从 `@star/ui` 导入 `StarTheme` 和 `useStarMaterial()` 读取实际材质。挂载后，`useStarGlassSupport()` 返回的响应式值表示可用效果：`refractive`（含实时折射）、`frosted`（磨砂）或 `classic`（仅经典）。开启强制颜色或减少透明度会暂停玻璃，取消后恢复原选择。陈列站地址加 `?glass#material` 可直接体验按压和拖动。
+
+想看无底色的清玻璃，Compose 使用 `ButtonDefaults.clearButtonColors(tint = 0f)`，Vue 使用 `<StarButton variant="quiet" style="--star-glass-button-tint: 0">`。调大 0–1 之间的 `tint` 可增强文字与复杂背景的对比。滑块和开关按下时会放大轨道，分段控件可按住选中项横拖，松手时提交选择。
+
+**相邻按钮**：把启用的普通胶囊按钮放在同一主题下的同一个 `Row` 或 DOM 父元素中，建议间距 10 dp / px。按住其中一个朝邻居拉动，实际边缘间距不足 6 时相向鼓起，小于约 3 时形成液桥。各自仍有独立的焦点和点击动作。清玻璃的弧边会映出周围背景和邻近按钮的颜色；在演示中点击两侧换色，或开启“同色”再把间距调到 0 看连续轮廓。文字按钮、禁用按钮不参与。Vue 的磨砂和折射模式共用液桥，超过 12 个按钮或覆盖区域超过 22 万平方像素时退回独立镜片。
+
+视觉参考 [Liquid Glass](https://liquidglass.onemorethink.dev/docs)。两端使用共享 `StarGlass` 令牌，不需要引入 React。
 
 ### 形状
 
@@ -176,9 +221,7 @@ import { StarShapes, vStarShape } from '@star/ui'
 
 ### 字体
 
-默认字体是 HarmonyOS Sans SC（鸿蒙黑体），采用 OpenHarmony 官方未修改的 2.040 可变字体（`wght` 轴 40–900）。同一原始 TTF 存放在 Compose 的 `commonMain/composeResources/font/`，Web 导出任务按字节复制它并生成 `@font-face`、`--star-font-family` 和 Tailwind `--font-sans`。`@star/ui/style.css` 已引入字体；只用 Tailwind 令牌的页面还需引入 `@star/ui/fonts.css`。
-
-原始字体约 20.6 MB，gzip -9 后约 14.9 MB；浏览器使用 `font-display: swap`、按实际使用加载。为遵守字体许可，当前不做裁剪、格式转换或重新打包。
+Star UI 不打包、不加载、也不指定字体。`:tokens` 只定义字级（大小、字重、行高）；Compose 的 `starTextStyles(fontFamily)` 允许应用层注入 `FontFamily`，Web 由应用在自己的 CSS 中设置 `font-family`。字体文件、加载策略与许可均由应用层负责。
 
 ### 自适应布局
 
@@ -224,16 +267,3 @@ pnpm --filter @star/ui-site dev --port 5173 --strictPort
 ## 许可证
 
 本项目基于 [MIT 许可证](LICENSE)。
-
-| 第三方组件 | 许可 | 位置 |
-|---|---|---|
-| HarmonyOS Sans SC 2.040 可变字体（Copyright 2021 Huawei Device Co., Ltd.） | HarmonyOS Sans Fonts License Agreement，不适用本项目的 MIT 许可 | [字体许可原文](compose/src/commonMain/composeResources/files/harmonyos_sans_license.txt)，Web 侧经 `@star/ui/font-license.txt` 提供 |
-| Kyant0/Shapes 连续曲率算法 | Apache-2.0 | [Web 形状许可](web/src/kyant0-shapes-LICENSE.txt) 与 Compose 模块内 |
-
-嵌入该字体的软件必须显著声明字体使用并保留完整许可与版权声明；为遵守许可，字体文件不做裁剪、转换或重新打包。
-
-## 仓库与发布
-
-- 仓库：https://cnb.cool/zxhhyj.com/star-ui
-- 制品：https://maven.cnb.cool/zxhhyj.com/maven/-/packages/ （仓库当前没有 `maven-publish` 配置，尚未发布）
-- 问题反馈：https://cnb.cool/zxhhyj.com/star-ui/-/issues

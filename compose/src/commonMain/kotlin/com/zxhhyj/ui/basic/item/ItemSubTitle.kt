@@ -8,6 +8,7 @@ import com.zxhhyj.ui.theme.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import com.zxhhyj.ui.basic.secondaryContentColor
 import com.zxhhyj.ui.theme.StarTheme
 
 @Composable
@@ -23,7 +24,7 @@ fun ItemSubTitle(title: @Composable () -> Unit) {
     ) {
         CompositionLocalProvider(
             LocalTextStyle provides StarTheme.typography.caption,
-            LocalContentColor provides StarTheme.colors.onSurfaceVariant
+            LocalContentColor provides secondaryContentColor()
         ) {
             title()
         }

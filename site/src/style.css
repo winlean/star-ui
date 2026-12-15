@@ -12,7 +12,7 @@ body {
   margin: 0;
   background-color: var(--star-color-background);
   color: var(--star-color-on-surface);
-  font-family: var(--star-font-family);
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -26,3 +26,22 @@ code {
   outline: 2px solid var(--star-color-focus-ring);
   outline-offset: 2px;
 }
+
+/* Gallery artwork only. A consuming app keeps its own background. */
+@media (forced-colors: none) {
+  body:has(.showcase[data-star-material="liquid-glass"]) {
+    background-image:
+      radial-gradient(ellipse 80% 66% at 12% 90%, #649aff65, transparent 85%),
+      radial-gradient(ellipse 62% 64% at 88% 40%, #ff8eb648, transparent 86%),
+      linear-gradient(135deg, #deedff, #eeeaff 48%, #f8eff5);
+    background-attachment: fixed;
+  }
+}
+
+.showcase .index-card {
+  position: sticky;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--star-color-outline) transparent;
+}
+.showcase .index-card a { flex: none; }

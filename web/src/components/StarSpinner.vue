@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useProgressJump } from '../progress-motion'
 
 const props = withDefaults(defineProps<{
   value?: number
@@ -11,12 +12,13 @@ const props = withDefaults(defineProps<{
 })
 
 const percent = computed(() => props.value === undefined ? undefined : Math.min(100, Math.max(0, props.value)))
+const jump = useProgressJump(() => percent.value)
 </script>
 
 <template>
   <span
     class="star-spinner"
-    :class="[`star-spinner--${size}`, { 'star-spinner--indeterminate': percent === undefined }]"
+    :class="[`star-spinner--${size}`, { 'star-spinner--indeterminate': percent === undefined, 'star-spinner--jump': jump }]"
     role="progressbar"
     :aria-label="label"
     :aria-valuenow="percent"

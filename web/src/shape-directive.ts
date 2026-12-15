@@ -8,6 +8,7 @@ type BrowserWindow = Window & typeof globalThis
 type SharedObserver = {
   observer: ResizeObserver
   targets: Set<HTMLElement>
+  geometries: Map<string, Geometry>
 }
 
 type Geometry = {
@@ -132,18 +133,26 @@ function geometryFor(state: ShapeState): Geometry {
   const radii = corners(shape)
   const key = `${width},${height},${shape.style},${radii.join(',')}`
   if (state.geometry?.key === key) return state.geometry
+  // Equal-sized controls and reopened dialogs can share Béziers and encoded SVGs.
+  // Keep only a bounded set for live targets, never element styles or screen positions.
+  const cache = state.observer!.geometries
+  const cached = cache.get(key)
+  if (cached) return cached
   const d = StarShapes.path(width, height, shape, 'ltr')
   const path = `path("${d}")`
   const mask = strokeMask(width, height, d)
   const mirrored = radii[0] !== radii[1] || radii[2] !== radii[3]
   const rtl = mirrored ? StarShapes.path(width, height, shape, 'rtl') : d
-  return {
+  const geometry = {
     key,
     path,
     mask,
     pathRtl: mirrored ? `path("${rtl}")` : 'var(--star-shape-path-ltr)',
     maskRtl: mirrored ? strokeMask(width, height, rtl) : 'var(--star-shape-mask-ltr)'
   }
+  if (cache.size >= 64) cache.delete(cache.keys().next().value!)
+  cache.set(key, geometry)
+  return geometry
 }
 
 function syncDirection(el: HTMLElement, style: BoxStyle): void {
@@ -220,7 +229,7 @@ function startObserving(el: HTMLElement, state: ShapeState): void {
       }
       for (const { target, current, style } of measured) syncGeometry(target, current, style)
     })
-    shared = { observer, targets }
+    shared = { observer, targets, geometries: new Map() }
     observers.set(view, shared)
   }
   shared.targets.add(el)
@@ -229,6 +238,7 @@ function startObserving(el: HTMLElement, state: ShapeState): void {
 }
 
 function canEnhance(view: BrowserWindow): boolean {
+  if (observers.has(view)) return true
   return typeof view.ResizeObserver === 'function' && (!view.CSS || (
     view.CSS.supports('clip-path', 'path("M0 0H1V1Z")') &&
     (view.CSS.supports('mask-image', 'url("data:image/svg+xml,%3Csvg/%3E")') ||

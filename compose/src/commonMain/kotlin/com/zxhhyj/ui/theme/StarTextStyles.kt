@@ -1,21 +1,15 @@
 // Modified for Star UI: text role sizes and weights come from shared tokens.
 package com.zxhhyj.ui.theme
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.zxhhyj.starui.tokens.StarTextStyle as TokenTextStyle
 import com.zxhhyj.starui.tokens.StarTypography as TokenTypography
-import com.zxhhyj.ui.resources.Res
-import com.zxhhyj.ui.resources.harmonyos_sans_sc_variable
-import org.jetbrains.compose.resources.Font
 
 /** 字级继承各自的基础样式及其字体。 / Type roles inherit their respective base styles and font families. */
 @Immutable
@@ -54,29 +48,15 @@ private fun TokenTextStyle.toComposeTextStyle(fontFamily: FontFamily?) = TextSty
     fontFamily = fontFamily,
 )
 
-/** 创建应用排版；未指定的字体在 StarTheme 中继承。 / Creates app typography; unspecified fonts inherit from StarTheme. */
+/**
+ * 创建应用排版；未指定字体时使用平台默认字体。
+ * Creates app typography; the platform default font is used when no family is supplied.
+ */
 fun starTextStyles(fontFamily: FontFamily? = null): StarTextStyles = StarTextStyles(
     body = TokenTypography.body.toComposeTextStyle(fontFamily),
     caption = TokenTypography.caption.toComposeTextStyle(fontFamily),
     paragraph = TokenTypography.paragraph.toComposeTextStyle(fontFamily),
 )
-
-internal val defaultStarFontWeights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
-
-@Composable
-internal expect fun defaultStarTextStyles(): StarTextStyles
-
-@Composable
-internal fun resourceStarTextStyles(): StarTextStyles {
-    val fonts = defaultStarFontWeights.map { weight ->
-        Font(
-            resource = Res.font.harmonyos_sans_sc_variable,
-            weight = weight,
-            variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
-        )
-    }
-    return remember(fonts) { starTextStyles(FontFamily(fonts)) }
-}
 
 internal fun StarTextStyles.withFallbackFontFamilies(fallback: StarTextStyles) = copy(
     body = body.copy(fontFamily = body.fontFamily ?: fallback.body.fontFamily),

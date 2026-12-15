@@ -6,6 +6,7 @@ const props = defineProps<{
   title: string
   subtitle?: string
   disabled?: boolean
+  compact?: boolean
 }>()
 
 const model = defineModel<boolean>({ default: false })
@@ -27,7 +28,7 @@ function toggle() {
     <template v-if="$slots.title" #title><slot name="title" /></template>
     <template v-if="$slots.subtitle" #subtitle><slot name="subtitle" /></template>
     <template #trailing>
-      <StarSwitch v-model="model" :aria-label="title" :disabled="disabled" @click.stop />
+      <StarSwitch v-model="model" :aria-label="title" :disabled="disabled" :compact="compact" @click.stop />
     </template>
   </StarItem>
 </template>

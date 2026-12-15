@@ -2,6 +2,7 @@
 import { computed, ref, useAttrs, useId } from 'vue'
 import { StarShapes } from '../shapes'
 import { vStarShape } from '../shape-directive'
+import { useStarMaterial } from '../theme'
 
 defineOptions({ inheritAttrs: false })
 
@@ -28,6 +29,8 @@ const attrs = useAttrs()
 const uid = useId()
 const inputId = computed(() => props.id ?? uid)
 const input = ref<HTMLInputElement | HTMLTextAreaElement>()
+const material = useStarMaterial()
+const floatingLabel = computed(() => material.value === 'liquid-glass' && props.variant === 'outlined' && !!props.label)
 const invalid = computed(() => Boolean(props.error))
 const hintId = computed(() => (invalid.value || props.hint ? `${inputId.value}-hint` : undefined))
 
@@ -55,7 +58,10 @@ defineExpose({ focus })
 <template>
   <div
     class="star-field star-field--decorated"
-    :class="[$attrs.class, `star-field--${variant}`, { 'star-field--invalid': invalid, 'star-field--disabled': disabled, 'star-field--multiline': multiline }]"
+    :class="[$attrs.class, `star-field--${variant}`, {
+      'star-field--invalid': invalid, 'star-field--disabled': disabled,
+      'star-field--multiline': multiline, 'star-field--populated': floatingLabel && !!model
+    }]"
     :style="$attrs.style"
   >
     <label v-if="label" class="star-field__label" :for="inputId">{{ label }}</label>
@@ -90,6 +96,10 @@ defineExpose({ focus })
         :aria-describedby="describedBy()"
       >
       <span v-if="$slots.trailing" class="star-field__trailing"><slot name="trailing" /></span>
+      <!-- The decorative legend cuts only the outline, never the frosted face or input. -->
+      <fieldset v-if="floatingLabel" class="star-field__rim" aria-hidden="true">
+        <legend :data-label="label" />
+      </fieldset>
     </div>
     <span v-if="error || hint" :id="hintId" class="star-field__hint">{{ error || hint }}</span>
   </div>

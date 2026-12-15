@@ -5,6 +5,13 @@
   "type": "module",
   "module": "./dist/index.js",
   "types": "./dist/types/index.d.ts",
+  "browserslist": [
+    "chrome >= 143",
+    "edge >= 143",
+    "firefox >= 146",
+    "safari >= 26.4",
+    "ios_saf >= 26.4"
+  ],
   "files": [
     "dist",
     "src"
@@ -16,8 +23,6 @@
     },
     "./style.css": "./src/style.css",
     "./tokens.css": "./src/generated/tokens.css",
-    "./fonts.css": "./src/generated/fonts.css",
-    "./font-license.txt": "./src/generated/fonts/LICENSE.txt",
     "./shape-license.txt": "./src/kyant0-shapes-LICENSE.txt",
     "./adaptive.css": "./src/generated/adaptive.css",
     "./tokens.tailwind.css": "./src/generated/tokens.tailwind.css",
@@ -31,7 +36,7 @@
     "test": "npm run build && node --test test/*.test.mjs"
   },
   "peerDependencies": {
-    "vue": "^3.5.0"
+    "vue": "^3.5.40"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.0",

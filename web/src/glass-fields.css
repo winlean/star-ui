@@ -1,0 +1,269 @@
+/* The control holds the glass, never the input, caret, label or validation text. */
+.star-field__rim { display: none; }
+
+@keyframes star-field-reflection {
+  0% { opacity: 0; background-position: 125% 0; }
+  50% { opacity: .8; }
+  100% { opacity: 0; background-position: -25% 0; }
+}
+
+@media (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    @scope ([data-star-material="liquid-glass"]) to ([data-star-material]) {
+      /* AppTextField: body plus 8px top and bottom. Search/outline are separate silhouettes. */
+      .star-field .star-field__control {
+        --star-text-paragraph-line-height: 1.125;
+        --field-tint: var(--star-color-surface);
+        --field-alpha: var(--star-glass-field-alpha, 48%);
+        --field-rim: var(--star-glass-rim);
+        --field-edge: var(--star-size-border);
+        --field-press: 0%;
+        --field-depth: inset 0 2px 4px #0003, inset 0 -2px 3px var(--star-glass-rim);
+        position: relative;
+        min-block-size: calc(1.125 * var(--star-text-body-size) + 2 * var(--star-space-sm));
+        gap: var(--star-space-sm);
+        padding: var(--star-space-sm) var(--star-space-md);
+        border: none;
+        clip-path: none;
+        border-radius: var(--star-radius-input) !important;
+        background: color-mix(in srgb, var(--field-tint) calc(var(--field-alpha) - var(--field-press)), transparent);
+        backdrop-filter: var(--star-glass-frost);
+        box-shadow: inset 0 0 0 var(--field-edge) var(--field-rim), var(--field-depth);
+      }
+      .star-field__control[data-star-shape]::after { content: none; }
+      .star-field .star-field__label, .star-field .star-field__hint {
+        font-weight: var(--star-text-caption-weight);
+        line-height: 1.15;
+      }
+      .star-search-field .star-field__control {
+        min-block-size: var(--star-size-input-height);
+        padding-inline: var(--star-space-lg);
+        gap: var(--star-space-md);
+        border-radius: var(--star-radius-pill) !important;
+      }
+      .star-field--outlined .star-field__control {
+        min-block-size: var(--star-size-toolbar-compact);
+        padding: var(--star-space-lg);
+        --field-rim: color-mix(in srgb, var(--star-color-on-surface) 26%, transparent);
+      }
+      .star-field--disabled .star-field__control { --field-tint: var(--star-color-disabled-container); }
+      .star-field__control:has(> .star-field__input:enabled):active { --field-press: 9%; }
+      .star-field__control:has(> .star-field__input:enabled):focus-within {
+        --field-rim: color-mix(in srgb, var(--star-color-primary) 88%, transparent);
+        --field-edge: calc(2 * var(--star-size-border));
+        --field-alpha: calc(var(--star-glass-field-alpha, 48%) + 21%);
+      }
+      .star-field--invalid .star-field__control:has(> .star-field__input:enabled) {
+        --field-tint: color-mix(in srgb, var(--star-color-error) 18%, var(--star-color-surface));
+        --field-rim: var(--star-color-error);
+      }
+      .star-field--invalid .star-field__control .star-field__input:focus { caret-color: var(--star-color-error); }
+
+      /* The label and its notch use the same font and inline padding, including in RTL. */
+      .star-field--outlined:has(> .star-field__label) {
+        position: relative;
+        padding-block-start: var(--star-space-sm);
+      }
+      .star-field--outlined > .star-field__label {
+        position: absolute;
+        inset-block-start: calc(var(--star-space-sm) + var(--star-size-toolbar-compact) / 2);
+        inset-inline-start: var(--star-space-lg);
+        translate: 0 -50%;
+        z-index: 1;
+        cursor: text;
+        font-size: var(--star-text-body-size);
+        max-inline-size: calc(100% - 2 * var(--star-space-lg));
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .star-field--outlined:has(.star-field__leading):not(.star-field--populated, :focus-within) > .star-field__label {
+        inset-inline-start: calc(var(--star-space-lg) + var(--star-size-icon-default) + var(--star-space-sm));
+      }
+      .star-field--outlined:is(.star-field--populated, :focus-within) > .star-field__label {
+        inset-block-start: var(--star-space-sm);
+        font-size: var(--star-text-micro-size);
+      }
+      .star-field--outlined:not(.star-field--disabled, .star-field--invalid):focus-within > .star-field__label {
+        color: var(--star-color-primary);
+      }
+      .star-field--outlined:has(> .star-field__label):not(:focus-within) .star-field__input::placeholder { opacity: 0; }
+      .star-field--outlined > .star-field__label + .star-field__control { box-shadow: var(--field-depth); }
+      .star-field__rim {
+        display: block;
+        position: absolute;
+        inset: calc(-1 * var(--star-space-sm)) 0 0;
+        margin: 0;
+        padding: 0 calc(var(--star-space-lg) - var(--star-space-xs) - var(--field-edge));
+        min-inline-size: 0;
+        border-radius: inherit;
+        border: var(--field-edge) solid var(--field-rim);
+        pointer-events: none;
+      }
+      .star-field__rim > legend {
+        max-inline-size: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        visibility: hidden;
+        font-size: var(--star-text-micro-size);
+        font-weight: var(--star-text-caption-weight);
+        line-height: calc(2 * var(--star-space-sm));
+        padding: 0;
+      }
+      .star-field__rim > legend::before { content: attr(data-label); padding-inline: var(--star-space-xs); }
+      .star-field:is(.star-field--populated, :focus-within) .star-field__rim > legend { max-inline-size: 100%; }
+      .star-field--filled.star-field--invalid:not(.star-field--disabled) > .star-field__label { color: var(--star-glass-muted); }
+      .star-field--disabled .star-field__label { cursor: not-allowed; }
+      .star-field--disabled .star-field__input:disabled {
+        -webkit-text-fill-color: var(--star-color-on-surface-disabled);
+        opacity: 1;
+      }
+      .star-field--decorated .star-field__input:enabled::placeholder,
+      .star-field:not(.star-field--invalid, .star-field--disabled) > :is(.star-field__label, .star-field__hint),
+      .star-field__control:has(> .star-field__input:enabled) > :is(.star-field__leading, .star-field__trailing),
+      .star-checkbox:not(.star-checkbox--disabled) .star-checkbox__hint,
+      .star-choice-row:enabled .star-choice-row__legend,
+      .star-slider:not(.star-slider--disabled), .star-slider-item:not(.star-slider-item--disabled) > .star-slider-item__heading {
+        color: var(--star-glass-muted);
+      }
+
+      /* Small lenses use the short refraction profile so their edges do not cross. */
+      :is(.star-icon-button, .star-chip, .star-badge):not(:disabled, [aria-disabled=true]),
+      :is(.star-search-field__clear, .star-password-field__toggle):enabled,
+      .star-checkbox__input:enabled ~ .star-checkbox__mark {
+        background: var(--star-glass-glint) var(--star-glass-surface);
+        backdrop-filter: var(--star-glass-cap);
+        box-shadow: var(--star-glass-edge);
+        color: var(--star-color-on-surface);
+      }
+      .star-badge[data-star-shape]:not([aria-disabled=true])::after {
+        background-image: var(--star-glass-bevel);
+      }
+      .star-icon-button:enabled:not([aria-disabled=true]) {
+        box-shadow: var(--star-glass-clear);
+        border-color: var(--star-glass-line);
+      }
+      .star-checkbox__input:enabled:checked ~ .star-checkbox__mark {
+        box-shadow: var(--star-glass-edge), 0 1px 3px #0002;
+      }
+      :is(.star-search-field__clear, .star-password-field__toggle):enabled {
+        color: var(--star-glass-muted);
+        box-shadow: var(--star-glass-clear);
+      }
+      :is(.star-chip--brand, .star-badge--hq, .star-badge--sq, .star-badge--hr):not(:disabled, [aria-disabled=true]) {
+        background-color: var(--star-glass-accent);
+        color: color-mix(in srgb, var(--star-color-primary) 75%, var(--star-color-on-surface));
+      }
+      :is(.star-badge--sq, .star-badge--hr):not([aria-disabled=true]) {
+        background-color: color-mix(in srgb, var(--star-color-primary) 20%, var(--star-glass-surface));
+      }
+      :is(.star-icon-button, .star-search-field__clear, .star-password-field__toggle):enabled:not([aria-disabled=true]):hover {
+        background-color: var(--star-glass-accent);
+        background-image: var(--star-glass-glint);
+      }
+      .star-chip.star-chip--selected:not(:disabled, [aria-disabled=true]),
+      .star-checkbox .star-checkbox__input:enabled:checked ~ .star-checkbox__mark {
+        color: var(--star-color-on-primary);
+        background-color: var(--star-glass-tint);
+        background-image: var(--star-glass-glint);
+        border-color: var(--star-glass-tint);
+      }
+
+      .star-checkbox .star-checkbox__mark {
+        inline-size: var(--star-size-icon-default);
+        block-size: var(--star-size-icon-default);
+        border-radius: var(--star-radius-card) !important;
+        clip-path: none;
+      }
+      .star-checkbox .star-checkbox__mark::after { content: none; }
+      .star-checkbox__input:enabled:not(:checked) ~ .star-checkbox__mark {
+        background-color: color-mix(in srgb, var(--star-color-surface) 32%, transparent);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--star-color-on-surface) 22%, transparent), var(--star-glass-recess);
+      }
+      .star-checkbox .star-checkbox__mark svg {
+        inline-size: var(--star-size-icon-small);
+        block-size: var(--star-size-icon-small);
+      }
+      .star-checkbox .star-checkbox__input:focus-visible ~ .star-checkbox__mark[data-star-shape] {
+        outline: 2px solid var(--star-color-focus-ring);
+        outline-offset: 1px;
+      }
+
+      /* SettingsChoiceRow uses a translucent selected container, not a primary button. */
+      .star-choice-row .star-choice-row__input:enabled ~ .star-choice-row__surface {
+        color: var(--star-glass-muted);
+        border-color: color-mix(in srgb, var(--star-color-outline) 26%, transparent);
+        background: var(--star-glass-glint) color-mix(in srgb, var(--star-color-surface) 42%, transparent);
+        box-shadow: var(--star-glass-inset);
+        backdrop-filter: var(--star-glass-frost);
+      }
+      .star-choice-row .star-choice-row__input:enabled:checked ~ .star-choice-row__surface {
+        color: var(--star-glass-accent-text);
+        border-color: var(--star-color-primary);
+        background-color: var(--star-color-selected-container);
+      }
+      .star-choice-row__input:enabled ~ .star-choice-row__surface:is(:active, :hover) {
+        box-shadow: var(--star-glass-recess);
+      }
+
+      /* Muted frost for unavailable controls, without a raised or pressable edge. */
+      :is(.star-button:not(.star-button--text), .star-icon-button, .star-chip):is(:disabled, [aria-disabled=true]),
+      :is(.star-search-field__clear, .star-password-field__toggle):disabled,
+      .star-checkbox .star-checkbox__input:disabled ~ .star-checkbox__mark,
+      .star-checkbox--box .star-checkbox__input:disabled:checked ~ .star-checkbox__mark,
+      .star-choice-row__input:disabled ~ .star-choice-row__surface {
+        background: var(--star-glass-glint) var(--star-glass-disabled);
+        backdrop-filter: var(--star-glass-cap);
+        box-shadow: var(--star-glass-inset);
+        color: var(--star-color-on-surface-disabled);
+        cursor: not-allowed;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .star-field__control:has(> .star-field__input:enabled) {
+          transition: box-shadow .19s, background-color .26s;
+        }
+        .star-field__control:has(> .star-field__input:enabled):active { transition-duration: .09s; }
+        .star-field__control:has(> .star-field__input:enabled:focus)::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          border-radius: inherit;
+          background: radial-gradient(ellipse 80px 4px at top, white, transparent) no-repeat;
+          background-size: 200% 100%;
+          animation: star-field-reflection .26s both;
+        }
+        .star-field__control:dir(rtl)::before { animation-direction: reverse; }
+        .star-field__rim { transition: border-color .19s; }
+        .star-field__rim > legend { transition: max-inline-size .15s; }
+        .star-field--outlined > .star-field__label {
+          transition: inset-block-start .15s, inset-inline-start .15s, font-size .15s, color .15s;
+        }
+        .star-field--outlined .star-field__input:focus::placeholder { transition: opacity .1s .1s; }
+        .star-choice-row__input:enabled:checked ~ .star-choice-row__surface {
+          scale: 1.012 1.075;
+        }
+        .star-choice-row__input:enabled ~ .star-choice-row__surface,
+        .star-checkbox__input:enabled ~ .star-checkbox__mark,
+        :is(.star-search-field__clear, .star-password-field__toggle):enabled {
+          transition: scale var(--star-glass-spring), box-shadow .18s, background-color .16s, border-color .16s, color .16s;
+        }
+        .star-choice-row__choice:active .star-choice-row__input:enabled ~ .star-choice-row__surface {
+          scale: .975 .965;
+          box-shadow: var(--star-glass-recess);
+          transition-duration: .088s;
+        }
+        .star-checkbox__input:enabled ~ .star-checkbox__mark svg {
+          visibility: visible;
+          opacity: 0;
+          scale: .4;
+          transition: scale var(--star-glass-spring), opacity .14s;
+        }
+        .star-checkbox__input:enabled:checked ~ .star-checkbox__mark svg { opacity: 1; scale: 1; }
+        .star-checkbox:active .star-checkbox__input:enabled ~ .star-checkbox__mark { scale: .965; }
+        :is(.star-search-field__clear, .star-password-field__toggle):enabled:active { scale: 1.1; }
+      }
+    }
+  }
+}

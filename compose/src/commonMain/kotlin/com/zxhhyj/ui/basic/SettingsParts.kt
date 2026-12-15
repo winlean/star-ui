@@ -1,8 +1,11 @@
 // Modified from Star Music: use shared resources and caller-localized password labels.
 package com.zxhhyj.ui.basic
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -31,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.zxhhyj.ui.resources.Res
 import com.zxhhyj.ui.resources.ic_material_visibility
 import com.zxhhyj.ui.resources.ic_material_visibility_off
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarTheme
 import com.zxhhyj.ui.theme.adaptiveContentHorizontalPadding
 import org.jetbrains.compose.resources.vectorResource
@@ -51,7 +56,7 @@ fun SettingsSection(
                     vertical = StarTheme.spacing.sm,
                 )
                 .padding(top = StarTheme.spacing.lg),
-            color = StarTheme.colors.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = StarTheme.typography.caption,
         )
         RoundColumn {
@@ -83,7 +88,7 @@ fun SettingsRowSection(
                 .fillMaxWidth()
                 .padding(horizontal = adaptiveContentHorizontalPadding)
                 .padding(top = StarTheme.spacing.lg, bottom = StarTheme.spacing.sm),
-            color = StarTheme.colors.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = StarTheme.typography.caption,
         )
         RoundColumn {
@@ -117,7 +122,7 @@ fun SettingsField(
     ) {
         Text(
             text = label,
-            color = StarTheme.colors.onSurfaceVariant,
+            color = secondaryContentColor(enabled),
             style = StarTheme.typography.caption,
         )
         AppTextField(
@@ -147,7 +152,7 @@ fun SettingsField(
                                 else Res.drawable.ic_material_visibility
                             ),
                             contentDescription = if (revealed) hidePasswordLabel else showPasswordLabel,
-                            tint = StarTheme.colors.onSurfaceVariant,
+                            tint = secondaryContentColor(enabled),
                         )
                     }
                 }
@@ -158,7 +163,7 @@ fun SettingsField(
         description?.let { text ->
             Text(
                 text = text,
-                color = if (isError) StarTheme.colors.error else StarTheme.colors.onSurfaceVariant,
+                color = if (isError) StarTheme.colors.error else secondaryContentColor(enabled),
                 style = StarTheme.typography.caption,
             )
         }
@@ -179,26 +184,41 @@ fun <T> SettingsChoiceRow(
     ) {
         options.forEach { (value, label) ->
             val active = value == selected
+            val shape = StarTheme.shapes.pill
+            val colors = StarTheme.colors
+            val glass = StarTheme.material == StarMaterial.LiquidGlass
+            val source = remember { MutableInteractionSource() }
+            val amount = if (glass) animateFloatAsState(if (active) 1f else 0f,
+                spring(.7f, 430f), label = "choiceTint").value else 0f
+            val fraction = amount.coerceIn(0f, 1f)
+            val face = if (glass) {
+                val tint = lerp(colors.surface.copy(.42f), colors.selectedContainer, fraction)
+                Modifier.graphicsLayer { scaleY = 1f + .075f * amount; scaleX = 1f + .012f * amount }
+                    .glassLens(shape, tint, opacity = 1f, frosted = true)
+                    .glassFeedback(source)
+            } else Modifier.surface(shape, if (active) colors.selectedContainer else colors.surface)
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = StarTheme.sizes.buttonMinHeight)
-                    .clip(StarTheme.shapes.pill)
-                    .background(
-                        if (active) StarTheme.colors.selectedContainer else StarTheme.colors.surface
-                    )
+                    .then(face)
                     .border(
                         width = StarTheme.sizes.border,
-                        color = if (active) StarTheme.colors.primary else StarTheme.colors.outline,
-                        shape = StarTheme.shapes.pill,
+                        color = if (glass) lerp(colors.outline.copy(.26f), colors.primary, fraction)
+                            else if (active) colors.primary else colors.outline,
+                        shape = shape,
                     )
-                    .selectable(selected = active, role = Role.RadioButton) { onSelect(value) }
+                    .selectable(active, source, if (glass) null else LocalIndication.current, role = Role.RadioButton) { onSelect(value) }
                     .padding(vertical = StarTheme.spacing.sm, horizontal = StarTheme.spacing.sm),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
-                    color = if (active) StarTheme.colors.primary else StarTheme.colors.onSurfaceVariant,
+                    color = when {
+                        glass -> lerp(colors.glassLabel(), colors.glassLabel(true), fraction)
+                        active -> colors.primary
+                        else -> colors.onSurfaceVariant
+                    },
                     style = StarTheme.typography.caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

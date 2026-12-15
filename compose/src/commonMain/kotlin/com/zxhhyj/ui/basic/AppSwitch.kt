@@ -4,6 +4,8 @@ package com.zxhhyj.ui.basic
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -35,19 +37,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.zxhhyj.starui.tokens.StarGlass
 import com.zxhhyj.ui.theme.StarOpacity
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarTheme
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -76,9 +81,13 @@ fun AppSwitch(
         val blockSize = min(maxHeight, maxWidth / aspectRatio)
         val trackWidth = blockSize * aspectRatio
         val travelPx = with(LocalDensity.current) { (trackWidth - blockSize).toPx() }
-        var dragProgress by remember { mutableStateOf<Float?>(null) }
+        val glass = StarTheme.material == StarMaterial.LiquidGlass
+        var dragProgress by remember(enabled) { mutableStateOf<Float?>(null) }
+        // Follow the finger without lag, then settle from the release point, not the old endpoint.
+        val preview = if (glass) dragProgress else null
         val animatedProgress by animateFloatAsState(
-            targetValue = if (checked) 1f else 0f,
+            targetValue = preview ?: if (checked) 1f else 0f,
+            animationSpec = if (preview != null) snap() else spring(),
             label = "switchProgress",
         )
         val progress = dragProgress ?: animatedProgress
@@ -86,10 +95,34 @@ fun AppSwitch(
             val base = dragProgress ?: animatedProgress
             if (travelPx > 0f) dragProgress = (base + delta / travelPx).coerceIn(0f, 1f)
         }
-        Surface(
+        if (glass) {
+            val source = remember { MutableInteractionSource() }
+            val pressed by source.collectIsPressedAsState()
+            val focused by source.collectIsFocusedAsState()
+            val latestEnabled by rememberUpdatedState(enabled)
+            GlassSwitch(
+                width = trackWidth, height = blockSize, progress = progress, enabled = enabled,
+                active = pressed || dragProgress != null, focused = focused,
+                modifier = Modifier
+                    .draggable(
+                        state = dragState, orientation = Orientation.Horizontal,
+                        enabled = enabled,
+                        reverseDirection = LocalLayoutDirection.current == LayoutDirection.Rtl,
+                        onDragStopped = {
+                            val next = (dragProgress ?: progress) >= .5f
+                            dragProgress = null
+                            if (latestEnabled && next != checked) onCheckedChange(next)
+                        },
+                    )
+                    .toggleable(checked, source, indication = null, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+            )
+            return@BoxWithConstraints
+        }
+        ControlSurface(
             modifier = Modifier.size(width = trackWidth, height = blockSize),
             shape = StarTheme.shapes.pill,
             color = StarTheme.colors.onSurfaceDisabled,
+            enabled = enabled,
             border = BorderStroke(StarTheme.sizes.border, StarTheme.colors.primary.copy(alpha = progress)),
             elevation = StarTheme.elevation.none,
         ) {
@@ -114,10 +147,45 @@ fun AppSwitch(
                         .offset { IntOffset((travelPx * progress).roundToInt(), 0) }
                         .size(blockSize)
                         .padding(StarTheme.spacing.xxs)
-                        .background(shape = CircleShape, color = Color.White),
+                        .surface(CircleShape, Color.White, enabled = enabled),
                 )
             }
         }
+    }
+}
+
+/** The track samples its parent; only the track is recorded for the existing moving thumb lens. */
+@Composable
+private fun GlassSwitch(
+    width: Dp,
+    height: Dp,
+    progress: Float,
+    enabled: Boolean,
+    active: Boolean,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val colors = StarTheme.colors
+    val strength by animateFloatAsState(if (enabled) 1f else 0f, tween(180), label = "switchEnabled")
+    val off = colors.onSurface.copy(alpha = if (compact) .34f else .18f)
+    val on = colors.primary.copy(alpha = if (compact) .68f else .89f)
+    val track = lerp(off, on, progress.coerceIn(0f, 1f))
+    val tint = lerp(colors.onSurfaceDisabled.copy(alpha = .25f), track, StarOpacity.disabled + (1f - StarOpacity.disabled) * strength)
+    StarGlassBackdrop(
+        background = {
+            Box(Modifier.align(Alignment.Center).size(width, if (compact) 14.dp else height).glassTrack(tint, StarGlass.tintAlpha))
+        },
+        modifier = modifier.size(width, height),
+    ) {
+        GlassThumb(
+            center = height / 2f + (width - height) * progress,
+            diameter = if (compact) height else height * .84f,
+            progress = progress,
+            active = enabled && active,
+            focused = enabled && focused,
+            color = Color.White.copy(alpha = .62f + .38f * strength),
+        )
     }
 }
 
@@ -198,21 +266,6 @@ private fun CompactAppSwitch(
     val pressed by interactionSource.collectIsPressedAsState()
     val focused by interactionSource.collectIsFocusedAsState()
     val interacting = pressed || dragProgress != null
-    val elevation = if (interacting) 6.dp else 1.dp
-    val colors = StarTheme.colors
-    val targetChecked = if (dragProgress != null) progress >= 0.5f else checked
-    val baseThumb = if (targetChecked) colors.primary else colors.surface
-    val baseTrack = if (targetChecked) colors.primary else colors.onSurface
-    val thumb = if (enabled) baseThumb else baseThumb.copy(alpha = StarOpacity.disabled).compositeOver(colors.surface)
-    val shadedThumb = if (thumb == colors.surface && colors.isDark) {
-        val overlayAlpha = (4.5f * ln(elevation.value + 1f) + 2f) / 100f
-        colors.onSurface.copy(alpha = overlayAlpha).compositeOver(thumb)
-    } else {
-        thumb
-    }
-    val resolvedThumb by animateColorAsState(shadedThumb, label = "compactSwitchThumb")
-    val resolvedTrack = (if (enabled) baseTrack else baseTrack.copy(alpha = StarOpacity.disabled).compositeOver(colors.surface))
-        .copy(alpha = if (targetChecked) 0.54f else 0.38f)
 
     Box(
         modifier = modifier
@@ -228,11 +281,31 @@ private fun CompactAppSwitch(
             .then(dragModifier),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(width = trackWidth, height = thumbDiameter)) {
+        if (StarTheme.material == StarMaterial.LiquidGlass) {
+            GlassSwitch(
+                width = trackWidth, height = thumbDiameter, progress = progress, enabled = enabled,
+                active = interacting, focused = focused, compact = true,
+            )
+        } else Box(Modifier.size(width = trackWidth, height = thumbDiameter)) {
+            val elevation = if (interacting) 6.dp else 1.dp
+            val colors = StarTheme.colors
+            val targetChecked = if (dragProgress != null) progress >= 0.5f else checked
+            val baseThumb = if (targetChecked) colors.primary else colors.surface
+            val baseTrack = if (targetChecked) colors.primary else colors.onSurface
+            val thumb = if (enabled) baseThumb else baseThumb.copy(alpha = StarOpacity.disabled).compositeOver(colors.surface)
+            val shadedThumb = if (thumb == colors.surface && colors.isDark) {
+                val overlayAlpha = (4.5f * ln(elevation.value + 1f) + 2f) / 100f
+                colors.onSurface.copy(alpha = overlayAlpha).compositeOver(thumb)
+            } else {
+                thumb
+            }
+            val resolvedThumb by animateColorAsState(shadedThumb, label = "compactSwitchThumb")
+            val resolvedTrack = (if (enabled) baseTrack else baseTrack.copy(alpha = StarOpacity.disabled).compositeOver(colors.surface))
+                .copy(alpha = if (targetChecked) 0.54f else 0.38f)
             Box(
                 Modifier.align(Alignment.Center)
                     .size(width = trackWidth, height = 14.dp)
-                    .background(resolvedTrack, CircleShape),
+                    .surface(CircleShape, resolvedTrack, enabled = enabled, tinted = true),
             )
             Box(
                 Modifier.align(Alignment.CenterStart)
@@ -243,8 +316,7 @@ private fun CompactAppSwitch(
                             drawCircle(baseThumb.copy(alpha = 0.12f), radius = 24.dp.toPx())
                         }
                     }
-                    .shadow(elevation, CircleShape, clip = false)
-                    .background(resolvedThumb, CircleShape),
+                    .surface(CircleShape, resolvedThumb, elevation = elevation, enabled = enabled),
             )
         }
     }

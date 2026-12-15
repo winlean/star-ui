@@ -11,27 +11,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Rectangle
+import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.UnevenRoundedRectangle
+import com.zxhhyj.ui.theme.StarMaterial
 import com.zxhhyj.ui.theme.StarTheme
 import com.zxhhyj.ui.theme.adaptiveContentHorizontalPadding
 import com.zxhhyj.ui.basic.item.ItemDivider
 
+private val groupShape: RoundedRectangle
+    @Composable get() {
+        val card = StarTheme.shapes.card
+        return if (StarTheme.material == StarMaterial.LiquidGlass) {
+            RoundedRectangle(maxOf(card.cornerRadius, StarTheme.spacing.lg), card.style)
+        } else card
+    }
+
 @Composable
 fun RoundColumn(
     modifier: Modifier = Modifier,
-    shape: androidx.compose.ui.graphics.Shape = StarTheme.shapes.card,
+    shape: Shape = groupShape,
     content: @Composable () -> Unit
 ) {
-    AppCard(
-        backgroundColor = StarTheme.colors.surface,
+    LayeredSurface(
+        color = StarTheme.colors.surface,
         shape = shape,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = adaptiveContentHorizontalPadding)
     ) {
-        Column(modifier = modifier) {
-            content.invoke()
-        }
+        Column { content() }
     }
 }
 
@@ -45,7 +53,7 @@ fun LazyListScope.roundColumn(content: RoundColumnLazyListScope.() -> Unit) {
  */
 @Composable
 fun groupCardShape(first: Boolean, last: Boolean): Shape {
-    val card = StarTheme.shapes.card
+    val card = groupShape
     return UnevenRoundedRectangle(
         topStart = if (first) card.cornerRadius else 0.dp,
         topEnd = if (first) card.cornerRadius else 0.dp,
@@ -66,7 +74,7 @@ fun <T> LazyListScope.groupedRoundColumn(
     content: @Composable (index: Int, item: T) -> Unit,
 ) {
     items.forEachIndexed { index, item ->
-        item(key = key?.invoke(item) ?: index) {
+        item(key = key?.invoke(item)) {
             RoundColumn(
                 shape = groupCardShape(
                     first = index == 0,
@@ -114,51 +122,12 @@ class RoundColumnLazyListScope(private val lazyListScope: LazyListScope) : LazyL
         itemContent: @Composable (LazyItemScope.(index: Int) -> Unit)
     ) {
         lazyListScope.items(count, key, contentType) {
-            when {
-
-                count == 1 -> {
-                    RoundColumn {
-                        itemContent(this, it)
-                    }
-                }
-
-                it == 0 -> {
-                    AppCard(
-                        backgroundColor = StarTheme.colors.surface,
-                        shape = groupCardShape(first = true, last = false),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = adaptiveContentHorizontalPadding)
-                    ) {
-                        itemContent(this, it)
-                    }
-                }
-
-                it == (count - 1) -> {
-                    AppCard(
-                        backgroundColor = StarTheme.colors.surface,
-                        shape = groupCardShape(first = false, last = true),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = adaptiveContentHorizontalPadding)
-                    ) {
-                        itemContent(this, it)
-                    }
-                }
-
-                else -> {
-                    AppCard(
-                        backgroundColor = StarTheme.colors.surface,
-                        shape = Rectangle,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = adaptiveContentHorizontalPadding)
-                    ) {
-                        itemContent(this, it)
-                    }
-                }
-
+            val shape = when {
+                count == 1 -> groupShape
+                it == 0 || it == count - 1 -> groupCardShape(first = it == 0, last = it == count - 1)
+                else -> Rectangle
             }
+            RoundColumn(shape = shape) { itemContent(this, it) }
         }
     }
 

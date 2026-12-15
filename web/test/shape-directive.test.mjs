@@ -100,6 +100,35 @@ test('shares one border-box observer across shapes and releases only when the fi
   assert.equal(observer.disconnected, true)
 })
 
+test('equal shapes reuse SVG masks across hide/show until geometry changes or the last target unmounts', t => {
+  const encode = t.mock.method(globalThis, 'encodeURIComponent')
+  const masks = () => encode.mock.calls.filter(call => call.arguments[0].startsWith('<svg')).length
+  const { element, instances } = host()
+  const first = element(), second = element()
+  mount(first, StarShapes.card)
+  mount(second, { shape: StarShapes.card, clipContent: false })
+  const observer = instances[0]
+  observer.resize(first, 172, 60)
+  observer.resize(second, 172, 60)
+  observer.resize(first, 0, 0)
+  observer.resize(first, 172, 60)
+  assert.equal(masks(), 1)
+  assert.equal(property(first, 'mask-ltr'), property(second, 'mask-ltr'))
+  assert.equal(active(first), 'clip')
+  assert.equal(active(second), 'paint')
+  observer.resize(second, 172.5, 60)
+  assert.equal(masks(), 2)
+  update(first, StarShapes.uneven({ topStart: 6, topEnd: 4, bottomStart: 9, bottomEnd: 9 }))
+  assert.equal(masks(), 4)
+  assert.notEqual(property(first, 'mask-ltr'), property(first, 'mask-rtl'))
+  dispose(first)
+  dispose(second)
+  mount(first, StarShapes.card)
+  instances[1].resize(first, 172, 60)
+  assert.equal(masks(), 5, 'the last unmount releases the shared cache')
+  dispose(first)
+})
+
 test('updates shape and render mode without replacing targets, and supports logical corners in both directions', () => {
   const { element, instances } = host()
   const el = element()

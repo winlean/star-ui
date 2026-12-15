@@ -12,7 +12,7 @@ commonMain.dependencies {
 }
 ```
 
-用 `StarTheme` 包裹界面内容。颜色、几何、字体排印、高度与透明度默认取自 `:tokens`；调用方仍可像以前一样配置 Compose 的配色方案、字体排印与基础卡片圆角。默认字体排印使用随包分发的、未经修改的 HarmonyOS Sans SC 可变字体，字重取自共享令牌；显式传入的自定义字体族会覆盖这一默认。本软件使用 HarmonyOS Sans SC。Copyright 2021 Huawei Device Co., Ltd. [字体许可协议](src/commonMain/composeResources/files/harmonyos_sans_license.txt) 随资源一同分发，下游应用必须保留该协议并显著声明字体的使用。
+用 `StarTheme` 包裹界面内容。颜色、几何、字体排印、高度与透明度默认取自 `:tokens`；调用方仍可像以前一样配置 Compose 的配色方案、字体排印与基础卡片圆角。Star UI 不提供字体文件，默认字体排印使用平台默认字体；应用层可以通过 `starTextStyles(fontFamily)` 或 `StarTheme(typography = ...)` 注入自己的字体。
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -39,16 +39,51 @@ fun Example() {
 }
 ```
 
-## Wasm 启动字体
+## 液态玻璃
 
-对于使用 Star UI 默认字体排印的浏览器可执行程序，应把启动字体放进初始 webpack 入口包，而不是等首帧渲染之后再作为 Compose 资源加载。在消费方可执行模块的 `build.gradle.kts` 中（`kotlin` 配置之后），用 Star UI Compose 模块的项目路径应用共享打包脚本：
+给现有 `StarTheme` 传入 `material = StarMaterial.LiquidGlass` 即可切换，改回 `StarMaterial.Classic` 恢复原样。材质不影响配色。`AppScaffold` 会把正文提供给上方的 `AppTopBar` 和 `AppCenterTopBar` 做背景模糊。对于自定义布局，把图片、渐变或滚动内容放在独立的背景槽里：
 
 ```kotlin
-extra["starUiStartupFontProjectPath"] = ":compose"
-apply(from = project(":compose").file("wasm-startup-font.gradle"))
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import com.zxhhyj.ui.basic.Card
+import com.zxhhyj.ui.basic.StarGlassBackdrop
+import com.zxhhyj.ui.theme.StarMaterial
+
+@Composable
+fun MaterialExample(glass: Boolean) {
+    StarTheme(material = if (glass) StarMaterial.LiquidGlass else StarMaterial.Classic) {
+        StarGlassBackdrop(background = {
+            val colors = StarTheme.colors
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(colors.primary, colors.surface))))
+        }) {
+            Card(Modifier.padding(StarTheme.spacing.lg)) {
+                Text("Star UI", Modifier.padding(StarTheme.spacing.lg))
+            }
+        }
+    }
+}
 ```
 
-在 Wasm 入口处，创建 Compose viewport 之前调用 `com.zxhhyj.ui.theme.installStarUiStartupFont()`。入口包中包含完整的、未经修改的 HarmonyOS Sans SC 字体；安装过程会在渲染前为共享字重创建阻塞式字体面。生产分发产物会省略重复的独立字体资源，但保留其许可。首次下载体积必然更大，但渲染器无需为该启动字体排印退回到不完整的 Skia 默认字体。原生目标继续使用随包分发的 Compose 资源字体。
+前景和 `modifier` 决定容器大小。只有背景槽参与采样，文字和图标保持清晰。优先为有细节的背景使用这层容器，纯色背景看不出折射。经典模式不录制背景。
+
+整页接入时，将 `StarAdaptiveScaffold` 放在前景。导航、卡片、搜索和输入框会共享背景；卡片内部的控件只透出当前卡片，不会穿透到壁纸。
+
+Wasm 上的静态壁纸可以传入 `backgroundKey = wallpaperRevision`。当嵌套控件反复采样同一块大圆角面板时，Skia 可以复用面板的模糊和折射结果，不会缓存前景文字或按钮。壁纸内容变化时更新这个键；动画过渡、视频和滚动背景使用 `null`（默认实时采样）。组件陈列只在浅色壁纸过渡结束后启用复用。
+
+要让对话框模糊背后的页面，像[组件陈列](src/commonTest/kotlin/com/zxhhyj/ui/examples/ComponentGallery.kt)一样，把整个页面放进外层 `StarGlassBackdrop` 的 `background` 槽，把 `YesNoDialog`、`AppAlertDialog`、`SheetHost` 和 `ComposeToast` 放进它的前景槽。同一窗口内，弹窗只模糊背景，正文与操作按钮保持清晰。若平台为对话框创建独立窗口，或未提供背景层，则保留半透明底色和边缘高光，不跨窗口读取画面。
+
+二级页面与首页共用外层主题和壁纸，在前景切换内容即可。给 `AppCenterTopBar` 或 `AppTopBar` 提供 `LocalAppBackHandler` 和本地化的 `LocalAppBackLabel`。顶栏会先模糊滚动的正文，返回按钮再从顶栏取样；`RoundColumn` 内的控件同样只从分组底板取样。`SettingsSection`、`SettingsRowSection` 自带水平留白，配合 `StarAdaptiveScaffold` 时设置 `gutter = false`，避免重复缩进。
+
+在背景容器的前景直接放 `Button(onClick = onPlay, colors = ButtonDefaults.clearButtonColors(tint = 0f)) { Text("Play") }` 可以观察清晰的边缘折射。`tint` 默认 0.6；复杂底图上保留一些底色更易读。普通主按钮保留强调色。`AppSlider`、`AppContinuousSlider`、`AppSwitch` 和 `StarSegmentedControl` 各自采集轨道或标签，不需要额外包裹背景容器。
+
+将多个 `Button` 直接放在同一 `Row(horizontalArrangement = Arrangement.spacedBy(10.dp))` 内即可互相反射。按压后往相邻按钮拖动，或把间距缩至 0–2 dp，弧边就会连在一起。每个按钮最多采样同一布局中最近的两个邻居。背景图片需要 `StarGlassBackdrop`，相邻按钮之间的颜色反射和融合不需要。文字、禁用、有自定义边框或非零海拔的按钮不参与融合。
+
+使用 [Kyant0 Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) 2.0.1。Android 13+、桌面和 wasmJs 在支持的圆角形状上使用镜片。Android 12 / 12L 或不支持镜片的形状无折射和液桥，磨砂面板仍有模糊。Android 11 及以下、鸿蒙使用透色和高光。
 
 ## 自适应布局
 
@@ -79,7 +114,9 @@ fun AdaptiveExample() {
 
 ## 组件示例
 
-[`ComponentGallery.kt`](src/commonTest/kotlin/com/zxhhyj/ui/examples/ComponentGallery.kt) 是一个公共源码的交互式陈列页，随测试源码集一同编译（不打包进 UI 库）。把它复制到应用的 `commonMain`，在现有的 Compose 宿主中调用 `ComponentGallery()` 即可。它演示了浅色 / 深色主题与自定义强调色、选中 / 禁用状态、可编辑字段、重试操作、对话框、两种滑块样式、分组条目、滚动条、脚手架以及可拖动面板。它不需要音乐数据或音乐资源。
+将 [examples 目录](src/commonTest/kotlin/com/zxhhyj/ui/examples) 的示例复制到 `commonMain`，在 Compose 宿主中调用 `ComponentGallery()`。这些页面随测试源码集编译，不打包进 UI 库。进入 **Settings → General** 切换材质、壁纸和深色模式；进入 **Details** 查看分组、表面和导航。页面各自保留滚动位置与编辑状态。
+
+Wasm 宿主可以另外复制 [BrowserGallery.kt](src/wasmJsTest/kotlin/com/zxhhyj/ui/examples/BrowserGallery.kt) 至 `wasmJsMain`，改用 `BrowserGallery()` 接入浏览器历史。可直接访问 `#settings/general`、`#settings/inputs` 和 `#details/items`；直接打开时，顶栏返回键回到上级页面。
 
 | 类别 | 演示的 API |
 |---|---|
@@ -101,4 +138,4 @@ fun AdaptiveExample() {
 ./gradlew :compose:compileKotlinWasmJs :compose:compileTestKotlinWasmJs
 ```
 
-源码许可与第三方致谢见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 与 [Kyant Shapes 许可](licenses/kyant0-shapes-LICENSE.txt)。鸿蒙使用独立的 `ohos` 构建宿主，配套对应的 CPF Kotlin / Compose fork，并复用同一份 `:tokens` 源码。Wasm 启动字体打包仅应用于浏览器可执行程序。
+源码许可与第三方致谢见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 与 [Kyant Shapes 许可](licenses/kyant0-shapes-LICENSE.txt)。鸿蒙使用独立的 `ohos` 构建宿主，配套对应的 CPF Kotlin / Compose fork，并复用同一份 `:tokens` 源码。
