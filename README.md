@@ -63,11 +63,10 @@ commonMain.dependencies {
 
 ### npm（`@star/ui`）
 
-`@star/ui` 发布到 CNB npm 制品库，版本与 Maven 制品一致，取自 `v<version>` 标签（当前 `1.0.0`）。在项目的 `.npmrc` 中配置：
+`@star/ui` 发布到 CNB npm 制品库，版本与 Maven 制品一致，取自 `v<version>` 标签（当前 `1.0.0`）。制品可公开读取，消费方在项目的 `.npmrc` 中只需配置源地址：
 
 ```ini
 @star:registry=https://npm.cnb.cool/zxhhyj.com/npm/-/packages/
-//npm.cnb.cool/zxhhyj.com/npm/-/packages/:_authToken=${CNB_TOKEN}
 ```
 
 然后安装：
@@ -75,6 +74,8 @@ commonMain.dependencies {
 ```bash
 pnpm add @star/ui
 ```
+
+只有发布（`npm publish`）或以后把制品库改为私有时才需要 `CNB_TOKEN` 鉴权；下载安装不需要。
 
 `v<version>` 标签流水线会依次发布 Maven 制品和 `@star/ui@<version>`；已存在的版本会被拒绝，不覆盖。
 
