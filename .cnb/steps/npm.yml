@@ -1,0 +1,97 @@
+.step-npm-prepare:
+  name: Prepare Node.js and pnpm
+  script: |
+    bash <<'BASH_STEP'
+    set -euo pipefail
+    node_version=24.22.3
+    node_sha=061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2
+    base="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/ci/node"
+    node_dir="$base/node-v$node_version-linux-x64"
+    if [[ ! -x "$node_dir/bin/node" ]]; then
+        mkdir -p "$base"
+        scratch=$(mktemp -d "$base/.download.XXXXXXXX")
+        trap 'rm -rf -- "$scratch"' EXIT
+        archive="$scratch/node.tar.gz"
+        curl --fail --silent --show-error --retry 3 --connect-timeout 30 --max-time 900 --proto '=https' \
+            --output "$archive" "https://mirrors.cloud.tencent.com/nodejs-release/v$node_version/node-v$node_version-linux-x64.tar.gz"
+        printf '%s  %s\n' "$node_sha" "$archive" | sha256sum --check --strict --status
+        tar -xzf "$archive" -C "$scratch"
+        test -x "$scratch/node-v$node_version-linux-x64/bin/node"
+        mv -- "$scratch/node-v$node_version-linux-x64" "$node_dir"
+    fi
+    export PATH="$node_dir/bin:$PATH"
+    node --version
+    if [[ ! -x "$node_dir/bin/pnpm" ]]; then
+        npm install --global pnpm@12.26.0 --registry=https://mirrors.cloud.tencent.com/npm/
+    fi
+    pnpm --version
+    BASH_STEP
+  timeout: 30m
+
+.step-npm-publish:
+  name: Publish @star/ui to CNB npm
+  script: |
+    bash <<'BASH_STEP'
+    set -euo pipefail
+    node_version=24.22.3
+    node_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/ci/node/node-v$node_version-linux-x64"
+    export PATH="$node_dir/bin:$PATH"
+
+    [[ "${CNB_EVENT:-}" == tag_push && "${CNB_IS_TAG:-}" == true && "${CNB_REPO_SLUG:-}" == zxhhyj.com/star-ui ]] || {
+        printf 'Publication is restricted to tag pushes in zxhhyj.com/star-ui\n' >&2
+        exit 1
+    }
+    [[ "${CNB_BRANCH:-}" == v* ]] || { printf 'Release tag must start with v\n' >&2; exit 1; }
+    version="${CNB_BRANCH#v}"
+    [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)(0[1-9]|[1-9][0-9]))?$ ]] || {
+        printf 'Unsupported release version: %s\n' "$version" >&2
+        exit 1
+    }
+    : "${CNB_TOKEN:?CNB_TOKEN is required to publish}"
+
+    npm_repo='https://npm.cnb.cool/zxhhyj.com/npm/-/packages/'
+    gradle=${CI_GRADLE:?Gradle preparation stage is required}
+    gradle_args=(--no-daemon --no-parallel --console=plain
+        --max-workers="${GRADLE_MAX_WORKERS:?}"
+        -Dorg.gradle.jvmargs="${GRADLE_JVMARGS:?}"
+        -Dkotlin.daemon.jvmargs="${KOTLIN_DAEMON_JVMARGS:?}")
+
+    printf '\n==> Generate web tokens and build @star/ui\n'
+    "$gradle" "${gradle_args[@]}" :tokens:exportWeb
+    pnpm install --frozen-lockfile --filter @star/ui --registry=https://mirrors.cloud.tencent.com/npm/
+    pnpm --filter @star/ui build
+
+    npmrc=$(mktemp /tmp/cnb-npmrc.XXXXXXXX)
+    trap 'rm -f -- "$npmrc"' EXIT
+    cat > "$npmrc" <<EOF
+    registry=$npm_repo
+    always-auth=true
+    //npm.cnb.cool/zxhhyj.com/npm/-/packages/:_authToken=${CNB_TOKEN}
+    EOF
+    chmod 600 "$npmrc"
+    export NPM_CONFIG_USERCONFIG="$npmrc"
+    export NPM_CONFIG_CACHE=/tmp/npm-cache
+
+    cd web
+    npm pkg set version="$version"
+    if npm view "@star/ui@$version" version >/dev/null 2>&1; then
+        printf 'Cannot publish @star/ui@%s: version already exists\n' "$version" >&2
+        exit 1
+    fi
+    npm publish
+
+    printf '\n==> Confirm the published package is readable\n'
+    status=$(curl --silent --show-error --max-time 30 --proto '=https' --output /tmp/star-ui-npm.json --write-out '%{http_code}' \
+        "${npm_repo}@star%2fui")
+    [[ "$status" == 200 ]] || {
+        printf 'Published package is not readable (HTTP %s)\n' "$status" >&2
+        exit 1
+    }
+    node -e '
+        const fs = require("fs");
+        const pkg = JSON.parse(fs.readFileSync("/tmp/star-ui-npm.json", "utf8"));
+        if (!pkg.versions || !pkg.versions[process.argv[1]]) process.exit(1);
+    ' "$version"
+    printf 'Published @star/ui@%s\n' "$version"
+    BASH_STEP
+  timeout: 60m

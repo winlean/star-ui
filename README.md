@@ -63,11 +63,20 @@ commonMain.dependencies {
 
 ### npm（`@star/ui`）
 
-发布到注册表后直接安装：
+`@star/ui` 发布到 CNB npm 制品库，版本与 Maven 制品一致，取自 `v<version>` 标签（当前 `1.0.0`）。在项目的 `.npmrc` 中配置：
+
+```ini
+@star:registry=https://npm.cnb.cool/zxhhyj.com/npm/-/packages/
+//npm.cnb.cool/zxhhyj.com/npm/-/packages/:_authToken=${CNB_TOKEN}
+```
+
+然后安装：
 
 ```bash
 pnpm add @star/ui
 ```
+
+`v<version>` 标签流水线会依次发布 Maven 制品和 `@star/ui@<version>`；已存在的版本会被拒绝，不覆盖。
 
 仓库内开发或未发布时，用本地目录链接（`vue` 是 peer 依赖，需要调用方自己安装）：
 
@@ -88,7 +97,7 @@ pnpm add file:../star-ui/web
 | `@star/ui/tokens.json` | 扁平的 `变量名 → 值` 映射 |
 | `@star/ui/shape-license.txt` | Kyant0/Shapes 许可原文 |
 
-除 `style.css` 与 `shape-license.txt` 外，其余入口都指向 `web/src/generated/` 下的生成文件（在 `.gitignore` 里，**不入库**）：先跑一次 `./gradlew :tokens:exportWeb` 再安装或构建，否则 CSS / TS 入口是空的。
+除 `style.css` 与 `shape-license.txt` 外，其余入口都指向 `web/src/generated/` 下的生成文件（在 `.gitignore` 里，**不入库**；发布出去的包里会包含发布时生成的文件）：在仓库内安装或构建前要先跑一次 `./gradlew :tokens:exportWeb`，否则 CSS / TS 入口是空的。
 
 ### Web 组件
 
