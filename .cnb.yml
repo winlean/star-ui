@@ -5,6 +5,7 @@ include:
   - .cnb/steps/check.yml
   - .cnb/steps/publish.yml
   - .cnb/steps/npm.yml
+  - .cnb/steps/ohos.yml
 
 main:
   push:
@@ -33,6 +34,28 @@ main:
         - !reference [.cnb-prepare-android]
         - !reference [.step-check]
 
+    - name: ohos-verify
+      runner: !reference [.cnb-runner-medium]
+      env:
+        GRADLE_USER_HOME: !reference [.cnb-gradle-user-home]
+        CI_GRADLE: !reference [.cnb-gradle-command]
+        CI_MAVEN_PUBLIC_URL: !reference [.cnb-maven-public-url]
+        GRADLE_MAX_WORKERS: "2"
+        GRADLE_JVMARGS: !reference [.cnb-gradle-jvmargs-small]
+        KOTLIN_DAEMON_JVMARGS: !reference [.cnb-kotlin-jvmargs-small]
+        KONAN_DATA_DIR: /opt/harmony-cli/konan
+        JAVA_HOME: /opt/java/openjdk
+      docker:
+        image: docker.cnb.cool/zxhhyj.com/harmony-cli:26.0.1.450
+        volumes:
+          - /root/.gradle:copy-on-write
+          - /root/.m2:copy-on-write
+      stages:
+        - !reference [.cnb-prepare-system]
+        - !reference [.cnb-prepare-gradle]
+        - !reference [.cnb-prepare-maven]
+        - !reference [.step-ohos-check]
+
   pull_request:
     - <<: *verifyPipeline
       docker:
@@ -56,3 +79,26 @@ main:
         - !reference [.step-publish]
         - !reference [.step-npm-prepare]
         - !reference [.step-npm-publish]
+
+    - name: ohos-release
+      runner: !reference [.cnb-runner-medium]
+      env:
+        GRADLE_USER_HOME: !reference [.cnb-gradle-user-home]
+        CI_GRADLE: !reference [.cnb-gradle-command]
+        CI_MAVEN_PUBLIC_URL: !reference [.cnb-maven-public-url]
+        GRADLE_MAX_WORKERS: "2"
+        GRADLE_JVMARGS: !reference [.cnb-gradle-jvmargs-small]
+        KOTLIN_DAEMON_JVMARGS: !reference [.cnb-kotlin-jvmargs-small]
+        KONAN_DATA_DIR: /opt/harmony-cli/konan
+        JAVA_HOME: /opt/java/openjdk
+        MAVEN_REPO_URL: !reference [.cnb-maven-repo-url]
+      docker:
+        image: docker.cnb.cool/zxhhyj.com/harmony-cli:26.0.1.450
+        volumes:
+          - /root/.gradle:copy-on-write
+          - /root/.m2:copy-on-write
+      stages:
+        - !reference [.cnb-prepare-system]
+        - !reference [.cnb-prepare-gradle]
+        - !reference [.cnb-prepare-maven]
+        - !reference [.step-ohos-publish]

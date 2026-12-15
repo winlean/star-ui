@@ -1,0 +1,80 @@
+.step-ohos-check:
+  name: Build star-ui OHOS artifacts
+  script: |
+    bash <<'BASH_STEP'
+    set -euo pipefail
+    gradle=${CI_GRADLE:?Gradle preparation stage is required}
+    gradle_args=(--no-daemon --no-parallel --console=plain
+        --max-workers="${GRADLE_MAX_WORKERS:?}"
+        -Dorg.gradle.jvmargs="${GRADLE_JVMARGS:?}"
+        -Dkotlin.daemon.jvmargs="${KOTLIN_DAEMON_JVMARGS:?}")
+    staging=/tmp/star-ui-ohos-staging
+    rm -rf "$staging"
+    "$gradle" "${gradle_args[@]}" -p ohos \
+        -PreleaseVersion=0.0.0 -PpublishRepoUrl="file://$staging" publishOhosToCnb
+    artifacts=(star-ui-tokens-ohos star-ui-tokens-ohos-arm64 star-ui-compose-ohos star-ui-compose-ohos-arm64)
+    for artifact in "${artifacts[@]}"; do
+        pom="$staging/com/zxhhyj/$artifact/0.0.0/$artifact-0.0.0.pom"
+        [[ -s "$pom" ]] || { printf 'Missing OHOS artifact: %s\n' "$pom" >&2; exit 1; }
+    done
+    printf 'OHOS artifacts staged successfully\n'
+    BASH_STEP
+  timeout: 120m
+
+.step-ohos-publish:
+  name: Publish star-ui OHOS artifacts to CNB Maven
+  script: |
+    bash <<'BASH_STEP'
+    set -euo pipefail
+    gradle=${CI_GRADLE:?Gradle preparation stage is required}
+    gradle_args=(--no-daemon --no-parallel --console=plain
+        --max-workers="${GRADLE_MAX_WORKERS:?}"
+        -Dorg.gradle.jvmargs="${GRADLE_JVMARGS:?}"
+        -Dkotlin.daemon.jvmargs="${KOTLIN_DAEMON_JVMARGS:?}")
+
+    [[ "${CNB_EVENT:-}" == tag_push && "${CNB_IS_TAG:-}" == true && "${CNB_REPO_SLUG:-}" == zxhhyj.com/star-ui ]] || {
+        printf 'Publication is restricted to tag pushes in zxhhyj.com/star-ui\n' >&2
+        exit 1
+    }
+    [[ "${CNB_BRANCH:-}" == v* ]] || { printf 'Release tag must start with v\n' >&2; exit 1; }
+    version="${CNB_BRANCH#v}"
+    [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)(0[1-9]|[1-9][0-9]))?$ ]] || {
+        printf 'Unsupported release version: %s\n' "$version" >&2
+        exit 1
+    }
+    [[ "${MAVEN_REPO_URL:?}" == 'https://maven.cnb.cool/zxhhyj.com/maven/-/packages/' ]] || {
+        printf 'Unexpected Maven release repository\n' >&2
+        exit 1
+    }
+    : "${CNB_TOKEN:?CNB_TOKEN is required to publish}"
+
+    artifacts=(star-ui-tokens-ohos star-ui-tokens-ohos-arm64 star-ui-compose-ohos star-ui-compose-ohos-arm64)
+    printf '\n==> Confirm the release version is unused\n'
+    for artifact in "${artifacts[@]}"; do
+        relative="com/zxhhyj/$artifact/$version/$artifact-$version.pom"
+        status=$(curl --silent --show-error --max-time 30 --proto '=https' --head --output /dev/null --write-out '%{http_code}' \
+            -u "cnb:$CNB_TOKEN" "$MAVEN_REPO_URL$relative")
+        [[ "$status" == 404 ]] || {
+            printf 'Cannot publish %s: expected an unused version (HTTP %s)\n' "$relative" "$status" >&2
+            exit 1
+        }
+    done
+
+    export ORG_GRADLE_PROJECT_publishRepoUrl="$MAVEN_REPO_URL"
+    export ORG_GRADLE_PROJECT_publishUsername=cnb
+    export ORG_GRADLE_PROJECT_publishPassword="$CNB_TOKEN"
+    "$gradle" "${gradle_args[@]}" -p ohos "-PreleaseVersion=$version" publishOhosToCnb
+
+    printf '\n==> Confirm the published coordinates are readable\n'
+    for artifact in "${artifacts[@]}"; do
+        relative="com/zxhhyj/$artifact/$version/$artifact-$version.pom"
+        status=$(curl --silent --show-error --max-time 30 --proto '=https' --head --output /dev/null --write-out '%{http_code}' \
+            -u "cnb:$CNB_TOKEN" "$MAVEN_REPO_URL$relative")
+        [[ "$status" == 200 ]] || {
+            printf 'Published artifact is not readable: %s (HTTP %s)\n' "$relative" "$status" >&2
+            exit 1
+        }
+    done
+    printf 'Published star-ui OHOS %s\n' "$version"
+    BASH_STEP
+  timeout: 120m
