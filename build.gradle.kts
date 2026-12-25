@@ -11,6 +11,9 @@ plugins {
 // 发布版本：优先 -PreleaseVersion；CNB 的 v* tag 流水线自动取标签值；本地构建回退 0.0.0。
 // Release version: -PreleaseVersion first, then the CNB v* tag, then 0.0.0 for local builds.
 val starUiVersion = providers.gradleProperty("releaseVersion").orNull
+    ?: providers.environmentVariable("GITHUB_REF_NAME").orNull
+        ?.takeIf { providers.environmentVariable("GITHUB_REF_TYPE").orNull == "tag" && it.startsWith("v") }
+        ?.removePrefix("v")
     ?: providers.environmentVariable("CNB_BRANCH").orNull
         ?.takeIf { providers.environmentVariable("CNB_IS_TAG").orNull == "true" && it.startsWith("v") }
         ?.removePrefix("v")
@@ -19,6 +22,7 @@ val starUiVersion = providers.gradleProperty("releaseVersion").orNull
 // 只有这两个模块对外发布；web/ 与 site/ 走 npm，不在此列。
 // Only these two modules are published; web/ and site/ ship through npm.
 val publishableModules = setOf("tokens", "compose")
+val stagingRepository = providers.gradleProperty("stagingRepository").orNull?.let { rootProject.file(it) }
 
 allprojects {
     group = "com.zxhhyj"
@@ -37,7 +41,7 @@ configure(subprojects.filter { it.name in publishableModules }) {
                             else -> "Star UI module."
                         }
                     )
-                    url.set("https://gitcode.com/ZXHHYJ/star-ui")
+                    url.set("https://github.com/winlean/star-ui")
                     inceptionYear.set("2025")
                     licenses {
                         license {
@@ -52,14 +56,20 @@ configure(subprojects.filter { it.name in publishableModules }) {
                         }
                     }
                     scm {
-                        url.set("https://gitcode.com/ZXHHYJ/star-ui")
-                        connection.set("scm:git:https://gitcode.com/ZXHHYJ/star-ui.git")
-                        developerConnection.set("scm:git:ssh://git@gitcode.com/ZXHHYJ/star-ui.git")
+                        url.set("https://github.com/winlean/star-ui")
+                        connection.set("scm:git:https://github.com/winlean/star-ui.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/winlean/star-ui.git")
                     }
                 }
             }
 
             repositories {
+                if (stagingRepository != null) {
+                    maven {
+                        name = "staging"
+                        url = stagingRepository.toURI()
+                    }
+                }
                 maven {
                     name = "cnb"
                     url = uri(
@@ -111,4 +121,15 @@ tasks.register("publishAllToCnb") {
         ":tokens:publishAllPublicationsToCnbRepository",
         ":compose:publishAllPublicationsToCnbRepository",
     )
+}
+
+if (stagingRepository != null) {
+    tasks.register("stageReleaseArtifacts") {
+        group = "publishing"
+        description = "Stages tokens and compose publications to -PstagingRepository."
+        dependsOn(
+            ":tokens:publishAllPublicationsToStagingRepository",
+            ":compose:publishAllPublicationsToStagingRepository",
+        )
+    }
 }

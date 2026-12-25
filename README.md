@@ -26,13 +26,14 @@ Star 的设计令牌与多端实现：`tokens` 定义一次颜色、尺寸、形
 
 ### Gradle（Maven 坐标）
 
-`tokens` 与 `compose` 发布到 CNB Maven 仓库，消费方无需把本仓库放进自己的 Gradle 构建：
+`tokens` 与 `compose` 发布到静态 Maven 仓库，消费方无需把本仓库放进自己的 Gradle 构建：
 
 ```kotlin
 // settings.gradle.kts
 dependencyResolutionManagement {
     repositories {
-        maven("https://maven.cnb.cool/zxhhyj.com/maven/-/packages/")
+        maven("https://winlean.github.io/maven-repo")
+        mavenCentral()
     }
 }
 ```
@@ -51,7 +52,7 @@ commonMain.dependencies {
 | `com.zxhhyj:star-ui-compose` | Compose Multiplatform 通用组件与主题，保留 `com.zxhhyj.ui.*` 包名 |
 | `com.zxhhyj:star-ui-tokens` | 平台中立的设计令牌；`compose` 会以 `api` 传递它 |
 
-只用到 `StarTheme` 等组件时通常只需要 `star-ui-compose`。发布版本来自 `v<version>` 标签（例如 `v1.0.0`），可在 [releases 页面](https://cnb.cool/zxhhyj.com/star-ui/-/releases)查看已发布版本。**OpenHarmony 没有发布产物**：`ohos/` 是独立构建，仍以源码方式引入 `tokens`、`compose` 目录。
+只用到 `StarTheme` 等组件时通常只需要 `star-ui-compose`。正式版来自 `v<version>` 标签（例如 `v1.0.0`），开发快照为 `0.1.0-SNAPSHOT`，可在 [winlean/maven-repo](https://winlean.github.io/maven-repo) 与 [releases 页面](https://github.com/winlean/star-ui/releases)查看已发布版本。OpenHarmony `ohosArm64` 变体以 `-ohos` 后缀一并发布（如 `star-ui-compose-ohos`）。
 
 仓库内开发也可继续使用 project 依赖：`include(":tokens", ":compose")`，依赖写法为 `implementation(project(":compose"))`；`compose` 已经以 `api(project(":tokens"))` 传递令牌。把本仓库作为同级目录或 git submodule 引入时，路径按实际位置调整，`:tokens`、`:compose` 需要落在同一个 Gradle 构建中。
 
@@ -59,7 +60,7 @@ commonMain.dependencies {
 
 - `main` 的 push / pull request 会运行 `:tokens:jvmTest :compose:jvmTest :compose:testAndroidHostTest`。
 - 推送 `v<version>` 标签（版本号需为 `X.Y.Z` 或 `-alpha01` / `-beta01` / `-rc01` 这类后缀）由 CNB 流水线发布；已存在的版本会被拒绝，不覆盖已发布制品。
-- 本地发布演练可用 `./gradlew -PreleaseVersion=0.0.1 -PpublishRepoUrl=file:///绝对路径/空目录 publishAllToCnb` 写到本地目录；正式仓库默认是 `https://maven.cnb.cool/zxhhyj.com/maven/-/packages/`，凭据取 `CNB_TOKEN`（或 `-PpublishPassword=...`）。
+- 本地发布演练可用 `./gradlew -PreleaseVersion=0.0.1 -PstagingRepository=build/staging stageReleaseArtifacts` 写到本地目录；GitHub Actions 会将其合入 `https://winlean.github.io/maven-repo`。
 
 ### npm（`@star/ui`）
 

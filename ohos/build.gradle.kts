@@ -9,10 +9,15 @@ plugins {
 
 // 发布版本：-PreleaseVersion 优先；CNB 的 v* tag 流水线自动取标签值；本地构建回退 0.0.0。
 val starUiVersion = providers.gradleProperty("releaseVersion").orNull
+    ?: providers.environmentVariable("GITHUB_REF_NAME").orNull
+        ?.takeIf { providers.environmentVariable("GITHUB_REF_TYPE").orNull == "tag" && it.startsWith("v") }
+        ?.removePrefix("v")
     ?: providers.environmentVariable("CNB_BRANCH").orNull
         ?.takeIf { providers.environmentVariable("CNB_IS_TAG").orNull == "true" && it.startsWith("v") }
         ?.removePrefix("v")
     ?: "0.0.0"
+
+val stagingRepository = providers.gradleProperty("stagingRepository").orNull?.let { rootProject.file(it) }
 
 val publishRepoUrl = providers.gradleProperty("publishRepoUrl").orNull
     ?: "https://maven.cnb.cool/zxhhyj.com/maven/-/packages/"
@@ -23,13 +28,18 @@ val repoCatalog = rootDir.resolve("../gradle/repositories.txt").readLines()
     .map { it.substringBefore('#').trim() }
     .filter { it.contains('=') }
     .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
+val useChinaMirrors = providers.environmentVariable("GITHUB_ACTIONS").orNull != "true"
 allprojects {
     group = "com.zxhhyj"
     version = starUiVersion
     repositories {
         mavenLocal()
-        listOf("cpf-public", "cpf-inner", "aliyun-public", "aliyun-google", "google")
-            .forEach { maven(repoCatalog.getValue(it)) }
+        val keys = if (useChinaMirrors) {
+            listOf("cpf-public", "cpf-inner", "aliyun-public", "aliyun-google", "google")
+        } else {
+            listOf("cpf-public", "cpf-inner", "google", "maven-central")
+        }
+        keys.forEach { maven(repoCatalog.getValue(it)) }
     }
 }
 
@@ -45,7 +55,7 @@ subprojects {
                             else -> "Star UI OpenHarmony module."
                         }
                     )
-                    url.set("https://gitcode.com/ZXHHYJ/star-ui")
+                    url.set("https://github.com/winlean/star-ui")
                     inceptionYear.set("2025")
                     licenses {
                         license {
@@ -60,13 +70,19 @@ subprojects {
                         }
                     }
                     scm {
-                        url.set("https://gitcode.com/ZXHHYJ/star-ui")
-                        connection.set("scm:git:https://gitcode.com/ZXHHYJ/star-ui.git")
-                        developerConnection.set("scm:git:ssh://git@gitcode.com/ZXHHYJ/star-ui.git")
+                        url.set("https://github.com/winlean/star-ui")
+                        connection.set("scm:git:https://github.com/winlean/star-ui.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/winlean/star-ui.git")
                     }
                 }
             }
             repositories {
+                if (stagingRepository != null) {
+                    maven {
+                        name = "staging"
+                        url = stagingRepository.toURI()
+                    }
+                }
                 maven {
                     name = "cnb"
                     url = uri(publishRepoUrl)
@@ -113,6 +129,17 @@ tasks.register("publishOhosToCnb") {
         ":tokens:publishAllPublicationsToCnbRepository",
         ":compose:publishAllPublicationsToCnbRepository",
     )
+}
+
+if (stagingRepository != null) {
+    tasks.register("stageOhos") {
+        group = "publishing"
+        description = "Stages star-ui OpenHarmony artifacts to -PstagingRepository."
+        dependsOn(
+            ":tokens:publishAllPublicationsToStagingRepository",
+            ":compose:publishAllPublicationsToStagingRepository",
+        )
+    }
 }
 
 if (providers.gradleProperty("rendererBackend").get() == "skia") {

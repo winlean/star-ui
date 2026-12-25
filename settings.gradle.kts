@@ -7,8 +7,17 @@ pluginManagement {
             .map { it.substringBefore('#').trim() }
             .filter { it.contains('=') }
             .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
-        listOf("aliyun-plugins", "aliyun-public", "aliyun-google", "compose-dev", "jetbrains-cache", "google", "zxhhyj")
-            .forEach { maven(repoCatalog.getValue(it)) }
+        val useChinaMirrors = providers.environmentVariable("GITHUB_ACTIONS").orNull != "true"
+        if (!useChinaMirrors) {
+            gradlePluginPortal()
+            mavenCentral()
+        }
+        val keys = if (useChinaMirrors) {
+            listOf("aliyun-plugins", "aliyun-public", "aliyun-google", "compose-dev", "jetbrains-cache", "google", "zxhhyj")
+        } else {
+            listOf("compose-dev", "jetbrains-cache", "google", "zxhhyj")
+        }
+        keys.forEach { maven(repoCatalog.getValue(it)) }
     }
 }
 
@@ -19,24 +28,31 @@ dependencyResolutionManagement {
             .map { it.substringBefore('#').trim() }
             .filter { it.contains('=') }
             .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
-        // Mirror only desktop artifacts; Aliyun's Native/Wasm KLIB coverage is incomplete.
-        maven(repoCatalog.getValue("aliyun-public")) {
-            content {
-                includeModuleByRegex("org\\.jetbrains\\.(compose\\..*|androidx\\..*)", ".*-desktop")
-                includeModuleByRegex("org\\.jetbrains\\.compose\\.desktop", "desktop.*")
-                includeModuleByRegex("org\\.jetbrains\\.skiko", "skiko-awt.*")
-                includeModule("org.jetbrains.kotlinx", "atomicfu-jvm")
-                includeModule("org.jetbrains.runtime", "jbr-api")
+        val useChinaMirrors = providers.environmentVariable("GITHUB_ACTIONS").orNull != "true"
+        if (useChinaMirrors) {
+            // Mirror only desktop artifacts; Aliyun's Native/Wasm KLIB coverage is incomplete.
+            maven(repoCatalog.getValue("aliyun-public")) {
+                content {
+                    includeModuleByRegex("org\\.jetbrains\\.(compose\\..*|androidx\\..*)", ".*-desktop")
+                    includeModuleByRegex("org\\.jetbrains\\.compose\\.desktop", "desktop.*")
+                    includeModuleByRegex("org\\.jetbrains\\.skiko", "skiko-awt.*")
+                    includeModule("org.jetbrains.kotlinx", "atomicfu-jvm")
+                    includeModule("org.jetbrains.runtime", "jbr-api")
+                }
+            }
+            maven(repoCatalog.getValue("aliyun-google")) {
+                content {
+                    includeModuleByRegex("androidx\\..*", ".*-desktop")
+                    includeModule("androidx.compose.runtime", "runtime-annotation-jvm")
+                }
             }
         }
-        maven(repoCatalog.getValue("aliyun-google")) {
-            content {
-                includeModuleByRegex("androidx\\..*", ".*-desktop")
-                includeModule("androidx.compose.runtime", "runtime-annotation-jvm")
-            }
+        val keys = if (useChinaMirrors) {
+            listOf("maven-central", "maven-central-apache", "zxhhyj", "compose-dev", "jetbrains-cache", "google")
+        } else {
+            listOf("maven-central", "google", "compose-dev", "jetbrains-cache", "zxhhyj")
         }
-        listOf("maven-central", "maven-central-apache", "zxhhyj", "compose-dev", "jetbrains-cache", "google")
-            .forEach { maven(repoCatalog.getValue(it)) }
+        keys.forEach { maven(repoCatalog.getValue(it)) }
     }
 }
 

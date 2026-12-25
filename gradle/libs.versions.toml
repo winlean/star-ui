@@ -1,6 +1,6 @@
 # 版本与 star-music 保持同一档位：两边最终要互相消费对方的制品。
 [versions]
-agp = "9.3.0"
+agp = "9.5.3"
 kotlin = "2.4.21"
 composeMultiplatform = "1.12.2"
 androidMinSdk = "30"
