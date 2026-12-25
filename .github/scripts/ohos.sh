@@ -82,7 +82,9 @@ rm -rf "$staging_dir"
     stageOhos
 
 for artifact in star-ui-tokens-ohos star-ui-tokens-ohos-arm64 star-ui-compose-ohos star-ui-compose-ohos-arm64; do
-    pom="$staging_dir/com/zxhhyj/$artifact/$release_version/$artifact-$release_version.pom"
-    [[ -s "$pom" ]] || { printf 'Missing OHOS artifact: %s\n' "$pom" >&2; exit 1; }
+    if ! compgen -G "$staging_dir/com/zxhhyj/$artifact/$release_version/$artifact-"*.pom >/dev/null; then
+        printf 'Missing OHOS artifact POM in %s/com/zxhhyj/%s/%s\n' "$staging_dir" "$artifact" "$release_version" >&2
+        exit 1
+    fi
 done
 printf 'OHOS artifacts staged for %s\n' "$release_version"
