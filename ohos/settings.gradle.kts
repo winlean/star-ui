@@ -5,16 +5,15 @@ pluginManagement {
             .filter { it.contains('=') }
             .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
         val useChinaMirrors = providers.environmentVariable("GITHUB_ACTIONS").orNull != "true"
-        if (!useChinaMirrors) {
-            gradlePluginPortal()
-            mavenCentral()
-        }
-        val keys = if (useChinaMirrors) {
+        if (useChinaMirrors) {
             listOf("cpf-public", "aliyun-plugins", "aliyun-public", "aliyun-google", "google", "jetbrains-cache")
+                .forEach { maven(repoCatalog.getValue(it)) }
         } else {
-            listOf("cpf-public", "google", "jetbrains-cache")
+            listOf("cpf-public", "google-maven-central", "google", "jetbrains-cache")
+                .forEach { maven(repoCatalog.getValue(it)) }
+            mavenCentral()
+            gradlePluginPortal()
         }
-        keys.forEach { maven(repoCatalog.getValue(it)) }
     }
 }
 
@@ -47,7 +46,7 @@ dependencyResolutionManagement {
         val keys = if (useChinaMirrors) {
             listOf("cpf-public", "cpf-inner", "aliyun-public", "aliyun-google", "google")
         } else {
-            listOf("cpf-public", "cpf-inner", "google", "maven-central")
+            listOf("cpf-public", "cpf-inner", "google-maven-central", "google", "maven-central")
         }
         keys.forEach { maven(repoCatalog.getValue(it)) }
     }

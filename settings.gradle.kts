@@ -8,16 +8,22 @@ pluginManagement {
             .filter { it.contains('=') }
             .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
         val useChinaMirrors = providers.environmentVariable("GITHUB_ACTIONS").orNull != "true"
-        if (!useChinaMirrors) {
-            gradlePluginPortal()
-            mavenCentral()
-        }
-        val keys = if (useChinaMirrors) {
+        if (useChinaMirrors) {
             listOf("aliyun-plugins", "aliyun-public", "aliyun-google", "compose-dev", "jetbrains-cache", "google", "zxhhyj")
+                .forEach { maven(repoCatalog.getValue(it)) }
         } else {
-            listOf("compose-dev", "jetbrains-cache", "google", "zxhhyj")
+            google {
+                mavenContent {
+                    includeGroupAndSubgroups("androidx")
+                    includeGroupAndSubgroups("com.android")
+                    includeGroupAndSubgroups("com.google")
+                }
+            }
+            listOf("google-maven-central", "compose-dev", "jetbrains-cache", "zxhhyj")
+                .forEach { maven(repoCatalog.getValue(it)) }
+            mavenCentral()
+            gradlePluginPortal()
         }
-        keys.forEach { maven(repoCatalog.getValue(it)) }
     }
 }
 
@@ -46,13 +52,19 @@ dependencyResolutionManagement {
                     includeModule("androidx.compose.runtime", "runtime-annotation-jvm")
                 }
             }
-        }
-        val keys = if (useChinaMirrors) {
             listOf("maven-central", "maven-central-apache", "zxhhyj", "compose-dev", "jetbrains-cache", "google")
+                .forEach { maven(repoCatalog.getValue(it)) }
         } else {
-            listOf("maven-central", "google", "compose-dev", "jetbrains-cache", "zxhhyj")
+            google {
+                mavenContent {
+                    includeGroupAndSubgroups("androidx")
+                    includeGroupAndSubgroups("com.android")
+                    includeGroupAndSubgroups("com.google")
+                }
+            }
+            listOf("google-maven-central", "maven-central", "compose-dev", "jetbrains-cache", "zxhhyj")
+                .forEach { maven(repoCatalog.getValue(it)) }
         }
-        keys.forEach { maven(repoCatalog.getValue(it)) }
     }
 }
 

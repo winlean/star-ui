@@ -37,7 +37,7 @@ allprojects {
         val keys = if (useChinaMirrors) {
             listOf("cpf-public", "cpf-inner", "aliyun-public", "aliyun-google", "google")
         } else {
-            listOf("cpf-public", "cpf-inner", "google", "maven-central")
+            listOf("cpf-public", "cpf-inner", "google-maven-central", "google", "maven-central")
         }
         keys.forEach { maven(repoCatalog.getValue(it)) }
     }

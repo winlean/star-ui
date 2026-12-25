@@ -20,6 +20,7 @@ cpf-public = https://maven.eazytec-cloud.com/nexus/repository/maven-public/
 cpf-inner  = https://maven.eazytec-cloud.com/nexus/repository/maven-inner/
 
 # ---- 官方源（当前网络不可达，先留注释；启用后把 key 加进 settings 的列表） ----
-maven-central  = https://repo1.maven.org/maven2
+google-maven-central = https://maven-central.storage-download.googleapis.com/maven2
+maven-central        = https://repo1.maven.org/maven2
 maven-central-apache = https://repo.maven.apache.org/maven2
 # gradle-plugins = https://plugins.gradle.org/m2

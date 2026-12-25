@@ -27,17 +27,18 @@ jobs:
           distribution: temurin
           java-version: '25'
 
+      - name: Cache Star UI toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/star-ui
+          key: star-ui-toolchains-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'ohos/gradle.properties') }}
+
       - name: Install Compose Desktop & Android SDK prerequisites
         run: |
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             libgl1 libfontconfig1 libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libfreetype6
-          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          if [[ -x "$sdkmanager" ]]; then
-            yes | "$sdkmanager" --licenses >/dev/null || true
-            "$sdkmanager" "platforms;android-37" "build-tools;37.0.0" "build-tools;36.0.0" || \
-              "$sdkmanager" "platforms;android-37.0.0" "build-tools;37.0.0" "build-tools;36.0.0"
-          fi
+          bash .github/scripts/setup-android-sdk.sh
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
