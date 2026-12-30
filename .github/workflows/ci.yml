@@ -50,7 +50,7 @@ jobs:
 
       - name: Run JVM, Android and WasmJs checks
         run: |
-          ./gradlew --no-daemon --console=plain --max-workers="$GRADLE_MAX_WORKERS" \
+          ./gradlew --no-daemon --console=plain --info --max-workers="$GRADLE_MAX_WORKERS" \
             :tokens:jvmTest :compose:jvmTest :compose:testAndroidHostTest \
             :tokens:compileKotlinWasmJs :compose:compileKotlinWasmJs
 
