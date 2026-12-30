@@ -62,7 +62,7 @@ dependencyResolutionManagement {
                     includeGroupAndSubgroups("com.google")
                 }
             }
-            listOf("google-maven-central", "maven-central", "compose-dev", "jetbrains-cache", "winlean-level-raw", "winlean-level", "zxhhyj")
+            listOf("google-maven-central", "maven-central", "winlean-level-raw", "winlean-level", "compose-dev", "jetbrains-cache", "zxhhyj")
                 .forEach { maven(repoCatalog.getValue(it)) }
         }
     }
