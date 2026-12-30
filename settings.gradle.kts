@@ -9,7 +9,7 @@ pluginManagement {
             .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
         val useChinaMirrors = providers.environmentVariable("GITHUB_ACTIONS").orNull != "true"
         if (useChinaMirrors) {
-            listOf("aliyun-plugins", "aliyun-public", "aliyun-google", "compose-dev", "jetbrains-cache", "google", "winlean-level-raw", "winlean-level", "zxhhyj")
+            listOf("aliyun-plugins", "aliyun-public", "aliyun-google", "compose-dev", "jetbrains-cache", "google", "winlean-level-raw", "winlean-level")
                 .forEach { maven(repoCatalog.getValue(it)) }
         } else {
             google {
@@ -19,7 +19,7 @@ pluginManagement {
                     includeGroupAndSubgroups("com.google")
                 }
             }
-            listOf("google-maven-central", "compose-dev", "jetbrains-cache", "winlean-level-raw", "winlean-level", "zxhhyj")
+            listOf("google-maven-central", "compose-dev", "jetbrains-cache", "winlean-level-raw", "winlean-level")
                 .forEach { maven(repoCatalog.getValue(it)) }
             mavenCentral()
             gradlePluginPortal()
