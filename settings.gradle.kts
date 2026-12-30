@@ -9,7 +9,7 @@ pluginManagement {
             .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
         val useChinaMirrors = providers.environmentVariable("GITHUB_ACTIONS").orNull != "true"
         if (useChinaMirrors) {
-            listOf("aliyun-plugins", "aliyun-public", "aliyun-google", "compose-dev", "jetbrains-cache", "google", "zxhhyj")
+            listOf("aliyun-plugins", "aliyun-public", "aliyun-google", "compose-dev", "jetbrains-cache", "google", "winlean-level", "zxhhyj")
                 .forEach { maven(repoCatalog.getValue(it)) }
         } else {
             google {
@@ -19,7 +19,7 @@ pluginManagement {
                     includeGroupAndSubgroups("com.google")
                 }
             }
-            listOf("google-maven-central", "compose-dev", "jetbrains-cache", "zxhhyj")
+            listOf("google-maven-central", "compose-dev", "jetbrains-cache", "winlean-level", "zxhhyj")
                 .forEach { maven(repoCatalog.getValue(it)) }
             mavenCentral()
             gradlePluginPortal()
@@ -52,7 +52,7 @@ dependencyResolutionManagement {
                     includeModule("androidx.compose.runtime", "runtime-annotation-jvm")
                 }
             }
-            listOf("maven-central", "maven-central-apache", "zxhhyj", "compose-dev", "jetbrains-cache", "google")
+            listOf("maven-central", "maven-central-apache", "winlean-level", "zxhhyj", "compose-dev", "jetbrains-cache", "google")
                 .forEach { maven(repoCatalog.getValue(it)) }
         } else {
             google {
@@ -62,12 +62,14 @@ dependencyResolutionManagement {
                     includeGroupAndSubgroups("com.google")
                 }
             }
-            listOf("google-maven-central", "maven-central", "compose-dev", "jetbrains-cache", "zxhhyj")
+            listOf("google-maven-central", "maven-central", "compose-dev", "jetbrains-cache", "winlean-level", "zxhhyj")
                 .forEach { maven(repoCatalog.getValue(it)) }
         }
     }
 }
 
 rootProject.name = "star-ui"
+
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 include(":tokens", ":compose")

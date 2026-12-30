@@ -15,6 +15,9 @@ compose-dev     = https://maven.pkg.jetbrains.space/public/p/compose/dev
 # ---- 自建（Reposilite；读取免认证，发布用 publish token） ----
 zxhhyj = https://maven.zxhhyj.com/releases
 
+# ---- Level 静态 Maven（winlean/level 的 maven-repo 分支） ----
+winlean-level = https://winlean.github.io/level
+
 # ---- 鸿蒙（CPF/Eazytec 社区，ohosArm64 制品只在这里） ----
 cpf-public = https://maven.eazytec-cloud.com/nexus/repository/maven-public/
 cpf-inner  = https://maven.eazytec-cloud.com/nexus/repository/maven-inner/
