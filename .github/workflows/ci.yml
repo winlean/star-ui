@@ -47,6 +47,15 @@ jobs:
         run: |
           url="https://winlean.github.io/level/com/zxhhyj/level/com.zxhhyj.level.gradle.plugin/0.1.0-alpha.1/com.zxhhyj.level.gradle.plugin-0.1.0-alpha.1.pom"
           curl -sS -D - -o /dev/null --max-time 30 "$url" || true
+          curl -sS -o /dev/null -w 'zxhhyj=%{http_code}\n' --max-time 10 https://maven.zxhhyj.com/releases/com/zxhhyj/level-gradle-plugin/0.1.0-alpha.1/level-gradle-plugin-0.1.0-alpha.1.pom || echo zxhhyj-failed
+
+      - name: Debug minimal level plugin resolution
+        run: |
+          set -x
+          rm -rf /tmp/lt && mkdir -p /tmp/lt && cd /tmp/lt
+          printf 'pluginManagement { repositories { maven("https://winlean.github.io/level"); maven("https://raw.githubusercontent.com/winlean/level/maven-repo"); mavenCentral(); gradlePluginPortal() } }\nrootProject.name = "lt"\n' > settings.gradle.kts
+          printf 'plugins { id("com.zxhhyj.level") version "0.1.0-alpha.1" apply false }\n' > build.gradle.kts
+          /home/runner/work/star-ui/star-ui/gradlew -p /tmp/lt --no-daemon --info help 2>&1 | tail -40
 
       - name: Run JVM, Android and WasmJs checks
         run: |
