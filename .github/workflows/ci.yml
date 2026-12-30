@@ -43,6 +43,11 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Probe level repository
+        run: |
+          url="https://winlean.github.io/level/com/zxhhyj/level/com.zxhhyj.level.gradle.plugin/0.1.0-alpha.1/com.zxhhyj.level.gradle.plugin-0.1.0-alpha.1.pom"
+          curl -sS -D - -o /dev/null --max-time 30 "$url" || true
+
       - name: Run JVM, Android and WasmJs checks
         run: |
           ./gradlew --no-daemon --console=plain --max-workers="$GRADLE_MAX_WORKERS" \
