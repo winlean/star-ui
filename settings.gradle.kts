@@ -9,7 +9,7 @@ pluginManagement {
             .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
         val useChinaMirrors = providers.environmentVariable("GITHUB_ACTIONS").orNull != "true"
         if (useChinaMirrors) {
-            listOf("aliyun-plugins", "aliyun-public", "aliyun-google", "jetbrains-cache", "google", "winlean-level-raw", "winlean-level")
+            listOf("aliyun-plugins", "aliyun-public", "aliyun-google", "jetbrains-cache", "google", "winlean-level")
                 .forEach { maven(repoCatalog.getValue(it)) }
         } else {
             google {
