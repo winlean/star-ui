@@ -17,6 +17,7 @@ zxhhyj = https://maven.zxhhyj.com/releases
 
 # ---- Level 静态 Maven（winlean/level 的 maven-repo 分支） ----
 winlean-level = https://winlean.github.io/level
+winlean-level-raw = https://raw.githubusercontent.com/winlean/level/maven-repo
 
 # ---- 鸿蒙（CPF/Eazytec 社区，ohosArm64 制品只在这里） ----
 cpf-public = https://maven.eazytec-cloud.com/nexus/repository/maven-public/
