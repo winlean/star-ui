@@ -19,7 +19,7 @@ pluginManagement {
                     includeGroupAndSubgroups("com.google")
                 }
             }
-            listOf("google-maven-central", "jetbrains-cache", "winlean-level-raw", "winlean-level")
+            listOf("google-maven-central", "jetbrains-cache", "winlean-level")
                 .forEach { maven(repoCatalog.getValue(it)) }
             mavenCentral()
             gradlePluginPortal()
@@ -52,7 +52,7 @@ dependencyResolutionManagement {
                     includeModule("androidx.compose.runtime", "runtime-annotation-jvm")
                 }
             }
-            listOf("maven-central", "maven-central-apache", "winlean-level-raw", "winlean-level", "zxhhyj", "compose-dev", "jetbrains-cache", "google")
+            listOf("maven-central", "maven-central-apache", "winlean-level", "zxhhyj", "compose-dev", "jetbrains-cache", "google")
                 .forEach { maven(repoCatalog.getValue(it)) }
         } else {
             google {
@@ -62,7 +62,7 @@ dependencyResolutionManagement {
                     includeGroupAndSubgroups("com.google")
                 }
             }
-            listOf("google-maven-central", "maven-central", "winlean-level-raw", "winlean-level", "compose-dev", "jetbrains-cache", "zxhhyj")
+            listOf("google-maven-central", "maven-central", "winlean-level", "compose-dev", "jetbrains-cache", "zxhhyj")
                 .forEach { maven(repoCatalog.getValue(it)) }
         }
     }
