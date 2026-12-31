@@ -6,7 +6,7 @@ composeMultiplatform = "1.12.2"
 androidMinSdk = "30"
 androidCompileSdk = "37"
 kotlinxCoroutines = "1.11.0"
-level = "0.1.0-alpha.1"
+level = "0.1.0-alpha.2"
 
 [libraries]
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }

@@ -1,3 +1,9 @@
+import com.zxhhyj.level.rules.coroutines.NoGlobalScopeRule
+import com.zxhhyj.level.rules.coroutines.NoSwallowCancellationRule
+import com.zxhhyj.level.rules.coroutines.NonCancellableCleanupRule
+import com.zxhhyj.level.rules.safety.NoCatchThrowableRule
+import com.zxhhyj.level.rules.safety.NoDivByZeroRule
+import com.zxhhyj.level.rules.safety.RequireAndCheckRule
 import com.zxhhyj.level.gradle.LevelExtension
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
@@ -24,12 +30,12 @@ subprojects {
 
         extensions.configure<LevelExtension>("level") {
             rules {
-                enable("com.zxhhyj.level.rules.coroutines.NoSwallowCancellationRule.noSwallowCancellation")
-                enable("com.zxhhyj.level.rules.coroutines.NoGlobalScopeRule.noGlobalScope")
-                enable("com.zxhhyj.level.rules.coroutines.NonCancellableCleanupRule.nonCancellableCleanup")
-                enable("com.zxhhyj.level.rules.safety.NoCatchThrowableRule.noCatchThrowable")
-                enable("com.zxhhyj.level.rules.safety.NoDivByZeroRule.noDivByZero")
-                enable("com.zxhhyj.level.rules.safety.RequireAndCheckRule.requireAndCheck")
+                enable(NoSwallowCancellationRule.noSwallowCancellation)
+                enable(NoGlobalScopeRule.noGlobalScope)
+                enable(NonCancellableCleanupRule.nonCancellableCleanup)
+                enable(NoCatchThrowableRule.noCatchThrowable)
+                enable(NoDivByZeroRule.noDivByZero)
+                enable(RequireAndCheckRule.requireAndCheck)
             }
         }
     }
